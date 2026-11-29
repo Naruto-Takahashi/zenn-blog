@@ -151,3 +151,4 @@ AI エージェントの記憶は、「整理すればするほど賢くなる�
 
 - Xuan He, Sining Zhoubian, Ruozhen Yang, et al. (2026). *Memory Tax: Dissecting the Net Value of Agent Memory* (arXiv:2610.34073).
 https://arxiv.org/abs/2610.34073
+
