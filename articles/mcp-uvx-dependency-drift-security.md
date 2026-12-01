@@ -20,9 +20,9 @@ Claude Code や Cursor の設定ファイルに `uvx mcp-server-xxx==1.2.3` と�
 
 ![uvx の版固定が効かない仕組みと uv.lock 固定の違い](/images/mcp-uvx-dependency-drift-security/uvx-drift-mechanism.png)
 
-### Corelight Labs が確認した「依存関係ドリフト」の実態
+### Corelight の調査で確認された「依存関係ドリフト」の実態
 
-2026年11月に Corelight Labs が公開した調査では、静的バージョン指定や Git コミット指定を行っている数十の MCP サーバーを検証し、深刻な「依存関係ドリフト（Dependency Drift）」が起きていることを明らかにしました。
+2026年11月に公開された Corelight の James Lagermann 氏による調査では、静的バージョン指定や Git コミット指定を行っている公開 MCP サーバー（23件の公開 MCP サーバーへ通知）を対象に検証し、深刻な「依存関係ドリフト（Dependency Drift）」が起きていることを明らかにしました。
 
 代表的な検証例では、設定を1文字も変更していない MCP サーバーが、わずか5週間の間に**15通りもの異なる依存関係セット**で起動していました。全69パッケージのうち23個が動的にバージョン変化しており、その中には暗号処理ライブラリ、JWT（JSON Web Token）パーサー、そして MCP SDK 自体も含まれていました。
 
@@ -139,6 +139,8 @@ uv sync --frozen
 }
 ```
 
+変更後では、起動コマンドの固定に合わせて `env` のトークンも広範な権限のキー（`your-secret-key`）から読み取り専用の最小権限キー（`your-readonly-key`）へ見直しています（詳細は次の対策3で触れます）。
+
 手元の `uv 0.13.4` で最小の検証プロジェクト（`pyproject.toml`＋`uv.lock`）を作成して試したところ、`uv sync --frozen` の実行後に `uv run --frozen --offline --no-env-file` がネットワーク通信なしで起動することを確認しています。
 
 :::message
@@ -156,15 +158,20 @@ uv sync --frozen
 もし使いたい MCP サーバーのリポジトリに `uv.lock` が用意されていない場合は、自分でハッシュ付きの要件ファイルを生成して仮想環境へ固定インストールするか、Docker コンテナ内に環境を閉じ込めるのが確実です。
 
 ```bash:terminal
-# 1. pyproject.toml からハッシュ付きのロックファイルを自前で生成する
+# 1. pyproject.toml からハッシュ付きのロックファイルを自前で生成する（依存パッケージのみ出力される）
 uv pip compile pyproject.toml --generate-hashes -o requirements.lock
 
-# 2. 専用の仮想環境を作り、ハッシュ検証付きでインストールする
+# 2. 専用の仮想環境を作り、依存パッケージをハッシュ検証付きでインストールする
 uv venv .venv
 uv pip install --python .venv/bin/python --require-hashes -r requirements.lock
+
+# 3. 依存を再解決させずに、MCP サーバー本体だけを同じ .venv にインストールする
+uv pip install --python .venv/bin/python --no-deps .
 ```
 
-ハッシュ検証付きで `.venv` を作成できたら、`.mcp.json` では `uvx` を使わず作成した仮想環境内のバイナリを直接指定して起動します。
+`uv pip compile pyproject.toml` の出力には依存パッケージしか含まれないため、手順2の時点では `.venv/bin/example-mcp-server` が生成されません。手順3の `--no-deps .` で本体だけを後から入れることで、ハッシュ固定済みの依存関係を崩さずに起動コマンドを作成できます（手元の `uv 0.13.4` で最小の検証プロジェクトを使い、手順1〜3の実行と `.venv/bin/example-mcp-server` の直接起動まで確認済みです）。
+
+ハッシュ検証付きで `.venv` と起動バイナリを作成できたら、`.mcp.json` では `uvx` を使わず作成した仮想環境内のバイナリを直接指定して起動します。
 
 ```json:.mcp.json（uv.lock がない場合：固定済み .venv から直接起動）
 {
