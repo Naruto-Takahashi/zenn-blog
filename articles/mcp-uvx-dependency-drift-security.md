@@ -1,6 +1,6 @@
 ---
 title: "MCPのuvx固定が5週間で15通りに変化。依存ドリフトを止めるロック手順"
-emoji: "🔒"
+emoji: "📌"
 type: "tech"
 topics: ["mcp", "security", "claudecode", "python", "uv"]
 published: false
