@@ -10,7 +10,7 @@ published: true
 
 この記事では、OWASP GenAI Security Project の一次公式文書をもとに、2025年版から 2026年版への全10項目比較表、大きく変化した3項目の要点、設計レビューにそのまま貼れるチェックリストをまとめます。
 
-なお、本記事は LLM アプリケーション本体の 2026年版（`LLM01:2026`〜`LLM10:2026`）に絞って整理します。自律エージェント固有の脅威をまとめた **OWASP Top 10 for Agentic Applications for 2026**（`ASI01`〜`ASI10`）は、続編の記事で詳しく扱います。
+なお、本記事は LLM アプリケーション本体の 2026年版（`LLM01:2026`〜`LLM10:2026`）に絞って整理します。自律エージェント固有の脅威をまとめた **OWASP Top 10 for Agentic Applications for 2026**（`ASI01`〜`ASI10`）は、[続編の記事](https://zenn.dev/nalt/articles/owasp-agentic-top10-2026)で詳しく扱います。
 
 ## OWASP Top 10 for LLM Applications：2025年から2026年で何が変わったか
 
@@ -138,6 +138,8 @@ https://zenn.dev/nalt/articles/soteria-verified-llm-agents
 https://zenn.dev/nalt/articles/agent-memory-tax-design
 
 なお、目標乗っ取り、エージェント間通信、連鎖障害、暴走エージェントといった自律エージェント固有の脅威をまとめた **OWASP Top 10 for Agentic Applications for 2026**（`ASI01`〜`ASI10`）については、続編の記事で詳しく扱います。
+
+https://zenn.dev/nalt/articles/owasp-agentic-top10-2026
 
 ## まとめ：今日から自分の LLM アプリで見直す3点
 
