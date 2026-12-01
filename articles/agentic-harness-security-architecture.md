@@ -1,6 +1,6 @@
 ---
 title: "コーディングエージェントの鍵流出は禁止ルールで防げない。知能と権限を分離する3原則"
-emoji: "🛡️"
+emoji: "🔐"
 type: "tech"
 topics: ["ai", "security", "llm", "claudecode", "architecture"]
 published: true

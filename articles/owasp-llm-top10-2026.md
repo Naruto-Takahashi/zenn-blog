@@ -1,6 +1,6 @@
 ---
 title: "OWASP LLM Top 10 2026で何が変わった？2025差分と設計チェック"
-emoji: "🛡️"
+emoji: "📋"
 type: "tech"
 topics: ["owasp", "security", "llm", "mcp", "rag"]
 published: true
