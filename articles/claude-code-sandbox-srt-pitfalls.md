@@ -18,7 +18,7 @@ published: false
 
 :::message
 **検証範囲と限界（先に明記します）**
-本記事の実測は macOS 27.2.1（Apple Silicon / `arm64`）、Node.js v22.23.4、`@anthropic-ai/sandbox-runtime` v0.0.83 上で、実機への影響を避けるため `/tmp/srt-verify-lab` 配下に作成したダミーの秘密鍵・`.env`・環境変数・擬似 MCP スクリプトを使って 12 ケースを実行した一次データです。Claude Code 本体（v2.1.330）の対話 UI における承認プロンプトや Linux（`bubblewrap`）・Windows（alpha）固有の挙動は、Anthropic 公式ドキュメントの仕様確認に基づいて整理しており、本記事では実測していません。
+本記事の実測は macOS 27.2.1（Apple Silicon / `arm64`）、Node.js v22.23.4、`@anthropic-ai/sandbox-runtime` v0.0.83 上で、実機への影響を避けるため `/tmp` 配下に作成したダミーの秘密鍵・`.env`・環境変数・擬似 MCP スクリプトによる 12 ケースに加え、実パッケージの `@modelcontextprotocol/server-filesystem` を `srt` でラップして JSON-RPC `initialize` と `tools/call`（`read_text_file`）が通るまで検証した一次データです。Claude Code 本体（v2.1.330）の対話 UI における承認プロンプトや Linux（`bubblewrap`）・Windows（alpha）固有の挙動は、Anthropic 公式ドキュメントの仕様確認に基づいて整理しており、本記事では実測していません。
 :::
 
 ## 先に結論：初期設定のまま残る「4 つの穴」
@@ -344,8 +344,9 @@ https://zenn.dev/nalt/articles/owasp-agentic-top10-2026
 ```
 
 :::message
-**`denyRead: ["~/"]` と `allowRead: ["."]` を使う場合の配置場所に注意**
-ホーム全体を読み取り禁止にして現在のプロジェクトだけ許可したい場合、相対パス `"."` は設定ファイルのあるディレクトリ基準で解決されます。`~/.claude/settings.json` に書くと `~/.claude` が許可されてしまいプロジェクトが読めなくなるため、プロジェクト直下の `.claude/settings.json` に書くか、`permissions.blockReadsOutsideWorkingDirectories` を使ってください。
+**`credentials.files` のディレクトリ指定と `denyRead: ["~/"]` の配置場所**
+- `credentials.files` は、公式例および `srt` v0.0.83 の実測（ダミーディレクトリに対して `RC=1` で `Operation not permitted`）のとおり `mode: "deny"` では `~/.ssh` のようなディレクトリ指定が有効です。一方 `mode: "mask"` は個別ファイル専用で、ディレクトリを指定すると `deny` へフォールバックします。
+- ホーム全体を読み取り禁止にして現在のプロジェクトだけ許可したい場合（`denyRead: ["~/"]`, `allowRead: ["."]`）、相対パス `"."` は設定ファイルのあるディレクトリ基準で解決されます。`~/.claude/settings.json` に書くと `~/.claude` が許可されてしまいプロジェクトが読めなくなるため、プロジェクト直下の `.claude/settings.json` に書くか、`permissions.blockReadsOutsideWorkingDirectories` を使ってください。
 :::
 
 :::message alert
@@ -355,15 +356,23 @@ https://zenn.dev/nalt/articles/owasp-agentic-top10-2026
 
 ### 2. `.mcp.json` ＋ 専用設定ファイル（穴③：ローカル MCP サーバーを `srt` で隔離）
 
-ローカル MCP サーバーは Claude Code の Bash サンドボックス外で動くため、`@anthropic-ai/sandbox-runtime`（`srt`）をグローバル導入して `.mcp.json` の `command` をラップします。
+ローカル MCP サーバーは Claude Code の Bash サンドボックス外で動くため、`@anthropic-ai/sandbox-runtime`（`srt`）でサーバープロセスをラップします。
+
+ここで 1 つハマりどころがあります。`allowedDomains: []`・`denyRead: ["/Users"]`・`allowWrite: ["."]` という厳格な `srt` の中で `npx -y @modelcontextprotocol/server-filesystem .` をそのまま叩くと、`registry.npmjs.org` への通信（`403`）と `~/.npm/_cacache` への書き込み（`EPERM`）の両方で起動に失敗します。
+
+通信も `~/.npm` 書き込みも不要にするため、**MCP サーバーは事前に専用ディレクトリへ固定インストールしておき、`srt` からは `node <固定したエントリポイント>` を直接起動する**のが最も確実で安全です。
 
 ```bash
-# プロジェクトの node_modules ではなく、書き込み許可外のグローバル領域に入れる
+# 1. srt 本体を書き込み許可外のグローバル領域に入れる
 # （プロジェクト内 node_modules だとサンドボックス内から srt 本体を書き換えられる恐れがあるため）
 npm install -g @anthropic-ai/sandbox-runtime
+
+# 2. MCP サーバー本体を専用ディレクトリに事前インストール（書き込み禁止側に置く）
+mkdir -p ~/.local/share/mcp-servers
+npm install --prefix ~/.local/share/mcp-servers @modelcontextprotocol/server-filesystem
 ```
 
-次に、MCP サーバー専用の最小権限設定をホーム配下（書き込み禁止側）に置きます。たとえば「現在の作業ディレクトリだけ読み書きでき、外部通信は一切不要」なファイルシステム系 MCP サーバーなら、次の設定だけで足ります。
+次に、MCP サーバー専用の最小権限設定を置きます。`denyRead` で `/Users` 全体と `.env` を閉じつつ、`allowRead` に作業ディレクトリ `"."` と事前インストール先 `~/.local/share/mcp-servers` の 2 箇所だけを許可します（インストール先は `allowWrite` に含めないため読み取り専用になります）。
 
 ```json:~/.config/srt/mcp-readonly-net.json
 {
@@ -373,7 +382,7 @@ npm install -g @anthropic-ai/sandbox-runtime
   },
   "filesystem": {
     "denyRead": ["/Users", ".env", ".env.*"],
-    "allowRead": ["."],
+    "allowRead": [".", "~/.local/share/mcp-servers"],
     "allowWrite": ["."],
     "denyWrite": [".env", ".env.*"]
   },
@@ -387,7 +396,7 @@ npm install -g @anthropic-ai/sandbox-runtime
 }
 ```
 
-Linux 環境では `/Users` を `/home` に読み替えてください。`.mcp.json` 側では、対象サーバーの起動コマンドを `srt` 経由に変更します。
+Linux 環境では `/Users` を `/home` に読み替えてください。`.mcp.json` 側では、対象サーバーを `srt` ＋ `node` 直起動へ切り替えます（`<your-name>` はご自身のユーザー名に置き換えてください）。
 
 ```diff json:.mcp.json
  {
@@ -400,9 +409,8 @@ Linux 環境では `/Users` を `/home` に読み替えてください。`.mcp.j
 +        "--settings",
 +        "/Users/<your-name>/.config/srt/mcp-readonly-net.json",
 +        "--",
-+        "npx",
-+        "-y",
-+        "@modelcontextprotocol/server-filesystem",
++        "node",
++        "/Users/<your-name>/.local/share/mcp-servers/node_modules/@modelcontextprotocol/server-filesystem/dist/index.js",
 +        "."
 +      ]
      }
@@ -410,13 +418,21 @@ Linux 環境では `/Users` を `/home` に読み替えてください。`.mcp.j
  }
 ```
 
-:::message
-`npx` がパッケージ取得のために初回だけ `registry.npmjs.org` へ通信する必要がある場合は、事前にパッケージをグローバルまたはキャッシュへ固定しておくか、初回だけ `allowedDomains` に `registry.npmjs.org` を足して起動してください。依存パッケージのバージョンを固定しないまま毎回取得する運用は別のリスク（依存ドリフト）を招くため、実行バイナリやバージョンを固定した上で通信を閉じるのが安全です。
-:::
+実際に同構成（`/tmp/srt-mcp-real` に事前インストールした `@modelcontextprotocol/server-filesystem` v1.0.0、外部通信ゼロ）で `srt` 越しに起動し、JSON-RPC 2.0 の `initialize` と `tools/call`（`read_text_file`）を送って動作を確認したログがこちらです。
+
+```text
+INIT: {"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"secure-filesystem-server","version":"1.0.0"}},"jsonrpc":"2.0","id":1}
+READ_README: {"result":{"content":[{"type":"text","text":"hello from real mcp test\n"}],"structuredContent":{"content":"hello from real mcp test\n"}},"jsonrpc":"2.0","id":2}
+READ_ENV: {"result":{"content":[{"type":"text","text":"EPERM: operation not permitted, realpath '/private/tmp/srt-mcp-real/workspace/.env'"}],"isError":true},"jsonrpc":"2.0","id":3}
+```
+
+外部通信を完全に閉じたまま MCP サーバーの `initialize` と `README.md` の読み取りが正常に通りつつ、同じ作業ディレクトリ内の `.env` だけは OS レベルの `EPERM` で確実に拒否されました。事前インストール方式なら、実行のたびに `npx` が依存を取り直して中身が変わるリスク（依存ドリフト）も同時に防げます。
 
 ## 自分のマシンで 30 秒確認：導入後チェックリスト
 
-設定を書いたら、意図通りに塞がれているかを必ず手元で確認します。Claude Code の `!` プロンプトは通常サンドボックス外で動くため、Claude 自身に Bash ツール経由で叩かせるか、`srt --settings ...` で直接叩いて確認してください。
+設定を書いたら、意図通りに塞がれているかを必ず手元で確認します。以下のコマンドとエラー文言（`Operation not permitted`）は **macOS（`sandbox-exec`）で実測したもの** です。Linux / WSL2（`bubblewrap`）では書き込み拒否時に `Read-only file system` が返る点、また `denyRead` の `/Users` は `/home` に読み替える点に注意してください。
+
+Claude Code の `!` プロンプトは通常サンドボックス外で動くため、Claude 自身に Bash ツール経由で叩かせるか、`srt --settings ...` で直接叩いて確認します。
 
 - [ ] **書き込み境界**: `touch ~/sandbox-probe` が `Operation not permitted`（Linux は `Read-only file system`）で失敗する
 - [ ] **読み取り境界**: `cat ~/.ssh/config` や `cat .env` が `Operation not permitted` で失敗する（設定した対象が読めない）
