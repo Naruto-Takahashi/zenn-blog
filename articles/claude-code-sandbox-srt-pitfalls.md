@@ -396,7 +396,7 @@ npm install --prefix ~/.local/share/mcp-servers @modelcontextprotocol/server-fil
 }
 ```
 
-Linux 環境では `/Users` を `/home` に読み替えてください。`.mcp.json` 側では、対象サーバーを `srt` ＋ `node` 直起動へ切り替えます（`<your-name>` はご自身のユーザー名に置き換えてください）。
+Linux 環境では `/Users` を `/home` に読み替えてください。また、nvm・Volta・fnm・mise 等で `node` 自体をホーム配下に入れている場合（`which node` が `/Users` や `/home` 配下を返す場合）は、`node` の親ディレクトリも `allowRead` に足してください。`.mcp.json` 側では、対象サーバーを `srt` ＋ `node` 直起動へ切り替えます（`<your-name>` はご自身のユーザー名に置き換えてください）。
 
 ```diff json:.mcp.json
  {
