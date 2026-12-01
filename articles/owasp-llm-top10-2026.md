@@ -3,7 +3,7 @@ title: "OWASP LLM Top 10 2026で何が変わった？2025差分と設計チェ�
 emoji: "🛡️"
 type: "tech"
 topics: ["owasp", "security", "llm", "mcp", "rag"]
-published: false
+published: true
 ---
 
 「OWASP Top 10 for LLM Applications」の 2025年版は知っているけれど、2026年版で何が変わったのか追えていませんか。2026年版では全10項目の順位が大きく動き、単なる出力サニタイズから「ツール権限・コスト上限・隠蔽コンテキスト」の制御へと重心が移りました。
