@@ -2,7 +2,7 @@
 title: "Echo Show 5を脱獄してVOICEVOX×LLMの自作AI秘書にした全手順"
 emoji: "🎙️"
 type: "tech"
-topics: ["ai", "voicevox", "whisper", "android", "python"]
+topics: ["alexa", "voicevox", "whisper", "android", "python"]
 published: true
 ---
 
@@ -12,9 +12,20 @@ published: true
 
 この記事では、**Echo Show 5 のアンロックから VoxMate のセットアップ・0.2 秒ウェイクワード学習・運用カスタマイズまでの全手順** を、実際につまずいたポイントとあわせて紹介します。
 
+:::message
+**必要なもの**（本記事の検証環境）
+- Echo Show 5（第1世代・対象ビルド `Fire OS 6575.1 (NS65751/8851)`）
+- アンロック作業用の Windows PC と USB ケーブル
+- 母艦 PC（本記事では Mac mini M1 8GB を使用）
+:::
+
 ![VoxMate の実機動作デモ（立ち絵・リップシンク・表情連動）](/images/echo-show-5-voxmate-assistant/demo.gif)
 
 https://github.com/Naruto-Takahashi/voxmate
+
+音声認識（ローカル Whisper）の誤認識と待ち時間を AmiVoice API で改善した続編はこちらです。
+
+https://zenn.dev/nalt/articles/voxmate-amivoice-stt-benchmark
 
 ## 全体構成：なぜ Echo Show 5 側で推論しないのか
 
@@ -124,6 +135,10 @@ uv run python tools/kws_generate.py --pos 800 --neg 1200 --out-dir data/kws
 uv run python tools/kws_train.py --data-dir data/kws --out models/chotto_kiite.onnx --epochs 35
 ```
 
+なお、呼びかけ後の文字起こしに使うローカル Whisper 自体の誤認識や約 1.5 秒の待ち時間を AmiVoice API と単語登録で改善した比較検証は、続編にまとめています。
+
+https://zenn.dev/nalt/articles/voxmate-amivoice-stt-benchmark
+
 ### 3-2. 立ち絵の抽出と音素リップシンク（`extract_portraits.py`）
 
 立ち絵画像がなくてもキャラクターカラーのプレースホルダーで動作しますが、坂本アヒル氏の立ち絵 PSD（各自で規約に従って入手したもの）を `custom_psd/` に配置すると、全 12 キャラクター・各 25 枚の差分 PNG を共通座標で自動抽出できます。
@@ -141,6 +156,10 @@ uv run python tools/extract_portraits.py --psd-dir custom_psd --out-dir static/p
 ## まとめと利用クレジット
 
 余っていた Echo Show 5 をシン・クライアント化し、母艦に `mlx-whisper` + `openWakeWord` + `VOICEVOX` + 差し替え可能な LLM バックエンドを集約することで、手元のデスクに置ける実用的な AI 相棒に生まれ変わりました。古いスマートディスプレイの活用先を探している方は、ぜひ `VOXMATE_BACKEND=gemini` の構成から試してみてください。
+
+構築後にローカル Whisper の空耳や応答テンポが気になった場合は、AmiVoice API の単語登録と比較した続編もあわせてどうぞ。
+
+https://zenn.dev/nalt/articles/voxmate-amivoice-stt-benchmark
 
 :::message
 **立ち絵素材・音声合成クレジットとライセンス**
