@@ -3,12 +3,12 @@ title: "AIエージェントの10大脅威。OWASP Agentic Top 10実践ガイド
 emoji: "🤖"
 type: "tech"
 topics: ["owasp", "security", "mcp", "claudecode", "llm"]
-published: false
+published: true
 ---
 
 AI エージェントにツール実行、長期記憶、他エージェントとの連携を渡すと、従来のチャット型 LLM アプリにはなかった種類の事故が起きます。OWASP GenAI Security Project は 2025年12月、100名以上の専門家・研究者のレビューを経て、自律エージェント専用の脅威リスト **OWASP Top 10 for Agentic Applications for 2026**（`ASI01`〜`ASI10`）を公開しました。
 
-この記事では、一次公式文書をもとに `ASI01`〜`ASI10` の全10項目を3つの領域で整理し、従来の LLM 対策だけでは見落としやすい4項目（`ASI07`〜`ASI10`）の要点と、設計レビューにそのまま貼れるチェックリストをまとめます。なお、モデル単体の入出力や隠蔽コンテキストを扱う **OWASP Top 10 for LLM Applications 2026** はシリーズ前編で整理していますが、本記事だけでも独立して読める構成にしています。
+この記事では、一次公式文書をもとに `ASI01`〜`ASI10` の全10項目を3つの領域で整理し、従来の LLM 対策だけでは見落としやすい4項目（`ASI07`〜`ASI10`）の要点と、設計レビューにそのまま貼れるチェックリストをまとめます。なお、モデル単体の入出力や隠蔽コンテキストを扱う **OWASP Top 10 for LLM Applications 2026** は[シリーズ前編](https://zenn.dev/nalt/articles/owasp-llm-top10-2026)で整理していますが、本記事だけでも独立して読める構成にしています。
 
 ## OWASP Agentic Top 10（ASI01〜ASI10）の全体像
 
@@ -103,6 +103,10 @@ OWASP の `LLM03:2026 Excessive Agency` 公式解説では、LLM 側の過剰な
 :::
 
 ## テーマ別に深掘りする関連記事
+
+モデル単体の入出力や隠蔽コンテキストなど、LLM アプリケーション本体のリスク（`LLM01:2026`〜`LLM10:2026`）は、シリーズ前編で2025年版からの差分と合わせて整理しています。
+
+https://zenn.dev/nalt/articles/owasp-llm-top10-2026
 
 本記事のチェックリストのうち、実装・設計で特に踏み込みたい領域については、過去記事で個別に解説しています。
 
