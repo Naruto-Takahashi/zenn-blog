@@ -3,7 +3,7 @@ title: "MCPのuvx固定が5週間で15通りに変化。依存ドリフトを止
 emoji: "📌"
 type: "tech"
 topics: ["mcp", "security", "claudecode", "python", "uv"]
-published: false
+published: true
 ---
 
 Claude Code や Cursor の設定ファイルに `uvx mcp-server-xxx==1.2.3` とバージョンを書いたから、自分の MCP サーバーは安全だと思っていませんか。
