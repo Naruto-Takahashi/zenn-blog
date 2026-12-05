@@ -3,7 +3,7 @@ title: "Claude Codeの/sandboxは初期設定で鍵が読める。実測12検証
 emoji: "🧱"
 type: "tech"
 topics: ["claudecode", "security", "mcp", "sandbox", "macos"]
-published: false
+published: true
 ---
 
 「Claude Code で `/sandbox` をオンにしたから、秘密鍵や `.env` が外に漏れる心配はもうない」と思っていませんか。
