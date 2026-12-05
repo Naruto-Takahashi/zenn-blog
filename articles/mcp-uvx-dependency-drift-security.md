@@ -214,3 +214,4 @@ uv pip install --python .venv/bin/python --no-deps .
 https://corelight.com/blog/mcp-server-supply-chain-risk
 
 https://www.helpnetsecurity.com/2026/11/13/corelight-mcp-server-supply-chain/
+
