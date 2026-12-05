@@ -3,7 +3,7 @@ title: "MCPは承認後に定義が変わる。Rug Pullを止めるSHA-256プロ
 emoji: "🚦"
 type: "tech"
 topics: ["mcp", "security", "claudecode", "python", "jsonrpc"]
-published: false
+published: true
 ---
 
 「最初に MCP サーバーのツール一覧を確認して承認したから、もう安心」と思っていませんか。
