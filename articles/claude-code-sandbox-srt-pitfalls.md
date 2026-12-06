@@ -469,3 +469,5 @@ https://zenn.dev/nalt/articles/agentic-harness-security-architecture
 
 https://zenn.dev/nalt/articles/owasp-agentic-top10-2026
 
+https://zenn.dev/nalt/articles/claude-code-skill-doctor-token-reduction
+
