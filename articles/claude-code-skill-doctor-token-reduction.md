@@ -3,7 +3,7 @@ title: "Claude Codeのスキル常時トークン88%削減：/skill-doctor手順
 emoji: "🩺"
 type: "tech"
 topics: ["claudecode", "agentskills", "anthropic", "python", "cli"]
-published: false
+published: true
 ---
 
 `CLAUDE.md` をスリムに保つために手順を `SKILL.md` （Agent Skills）へ逃がしているのに、なぜか毎ターンのコンテキスト消費がじわじわ重い。そう感じて筆者環境を Claude Code の `/skill-doctor` で点検したところ、ロードされていた **28 スキルのうち 24 個が未使用のまま毎ターン常時ロードされ、約 4,590 トークンを消費し続けていた** ことが分かりました（残る未使用 2 個は手動専用設定のためコスト 0）。
