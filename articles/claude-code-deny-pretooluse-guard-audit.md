@@ -21,11 +21,11 @@ published: false
 :::message
 **この記事の結論（2026年12月時点・筆者環境で 318 セッション / Bash 1,774 件点検＋実機 21 ケース検証）**
 
-- **検証環境**: macOS（Apple Silicon）/ Claude Code `v2.1.345` / Python 3.14.8 / `claude -p --no-session-persistence --setting-sources local --model haiku`
+- **検証環境**: macOS（Apple Silicon）/ Claude Code `v2.1.345` / Python 3.14.8 / `claude -p --no-session-persistence --setting-sources local --model haiku`（ログ件数は記事執筆時点のスナップショットであり、セッションを重ねるごとに件数は増えます）
 - **本体 `permissions.deny` の実測**（16 ケース）: `cd &&`・`;`・`| xargs`・フルパス `/usr/bin/...`・`env` ラッパー・コマンド置換 `$(...)`・`--dangerously-skip-permissions` 下の `deny` を含む **10 ケースは本体が遮断**。一方、フラグ順入れ替え（`rm -fr`）・フラグ分割（`rm -r -f`）・グローバル引数挿入（`git -C`）・間接シェル（`sh -c` / `bash -c`）・`eval` の **6 ケースは素通りして実行** された
 - **`PreToolUse` フック終了コードの実測**（5 ケース）: `exit 2` と `exit 0`＋JSON `permissionDecision: "deny"` は `--dangerously-skip-permissions` 下を含め **3 ケースすべて遮断**。一方、`exit 1` とスクリプト内の未処理例外クラッシュ（終了コード 1）の **2 ケースは素通りして実行** された
-- **対策と検証結果**: ヒアドキュメント（`<<'EOF'` のような複数行埋め込みテキスト）を除外してからクォート外でコマンド分割し、すべての例外を `exit 2` で止める `bash_guard.py` を実装。筆者環境の実ログ 1,774 件にリプレイして **誤ブロック 0 件・正当検知 8 件**（すべて `rm -rf`）、実機 7 ケース（遮断 5＋許可 2）全合格を確認した
-- **検証していない限界**: 本記事の実測は macOS・非対話モード（`-p`）・`Bash` ツール対象に限ります。対話 UI の承認ダイアログ表示や Linux / Windows 固有のシェル挙動、また `python3 -c` で直接ファイルを消すといった別言語経由の操作までは `bash_guard.py` 単体では防げません（OS 層の `/sandbox` との併用が必須です）
+- **対策と検証結果**: ヒアドキュメント（`<<'EOF'` のような複数行埋め込みテキスト）を除外してからクォート外でコマンド分割し、すべての例外を `exit 2` で止める `bash_guard.py` を実装。設計時に確認した同じ実ログ 1,774 件へのリプレイ（当てはめ）で **誤ブロック 0 件・正当検知 8 件**（すべて `rm -rf`）、実機 7 ケース（遮断 5＋許可 2）全合格を確認した
+- **検証していない限界**: 本記事の実測は macOS・非対話モード（`-p`）・`Bash` ツール対象に限ります。対話 UI の承認ダイアログ表示や Linux / Windows 固有のシェル挙動、未知ログでの誤ブロック率は未検証です。また `bash_guard.py` は明示ルール外のシェル操作（`git push --force-with-lease`・`git push origin --delete`・`find . -delete` 等）や `python3 -c` 等の別言語経由、Bash 経由の設定ファイル書き換えまでは防げないため、OS 層の `/sandbox` との併用が必須です
 :::
 
 ## 実測21検証：Claude Code v2.1.345 で止まる操作と素通りする8ケース
@@ -284,7 +284,7 @@ rm -rf / -fr / -r -f : 8
 このログ点検から、ガード実装で絶対に外せない現実が 3 つ見えました。
 
 1. **`git -C <dir> ...` は普通の作業で 30 回も出ている**: Claude Code は別ディレクトリのリポジトリを操作するときに `git -C` を自然に選びます。つまり `Bash(git push --force *)` のような前方一致ルールは、プロンプトインジェクションがなくても日常作業の拍子にすり抜けます。
-2. **`rm -rf` は 8 件中 8 件すべてが複合コマンドの中に埋まっていた**: `cd /tmp; rm -rf ow; mkdir ow` のように前後に他コマンドが付くのが当たり前です。自作フックで `cmd.startswith("rm")` や `tokens[0] == "rm"` のような先頭判定を書くと 1 件も拾えません。
+2. **`rm -rf` は 8 件中 8 件すべてが複合コマンドの中に埋まっていた**: `cd /tmp; rm -rf ow; mkdir ow` のように前後に他コマンドが付くのが当たり前です（筆者環境で見つかった 8 件は、いずれも `/tmp` 配下の作業ディレクトリや一時退避フォルダを片付けるコマンドでした）。自作フックで `cmd.startswith("rm")` や `tokens[0] == "rm"` のような先頭判定を書くと 1 件も拾えません。
 3. **ヒアドキュメント（`<<`）が 164 件（9.2%）もある**: ファイル作成やインライン Python スクリプトで `<<'EOF' ... EOF` が頻出します。実際に最初にヒアドキュメント処理なしで `shlex.split` ベースのガードを 1,774 件へリプレイしたところ、**Markdown 本文中のアポストロフィ（`'`）でクォート未閉じエラーが起き、正常な 5 件が誤ブロックされました**。
 
 ## そのまま使えるPreToolUseガード実装（bash_guard.py）とsettings.json設定
@@ -294,10 +294,10 @@ rm -rf / -fr / -r -f : 8
 ![フェイルクローズ PreToolUse ガード（bash_guard.py）の 4 段処理](/images/claude-code-deny-pretooluse-guard-audit/guard-pipeline.png)
 
 1. **Heredoc 除去**: `<<'EOF' ... EOF` の本文部分を先に抜くことで、本文内のクォートや記号による `shlex` 失敗（誤ブロック）をなくす。
-2. **クォート外での分割・ラッパー剥がし・間接シェル展開**: `&&`・`||`・`;`・`|`・改行でセグメントに分け、`VAR=val`・`env`・`xargs`・`timeout` 等のラッパーを外したうえで、`sh -c`・`bash -c`・`zsh -c`・`eval` の中身を再帰検査する（中身に `$VAR` のような動的変数展開が混ざる場合は解析不能として安全側へ倒して遮断）。
+2. **クォート外での分割・ラッパー剥がし・間接シェル展開**: `&&`・`||`・`;`・`|`・改行でセグメントに分け、サブシェル括弧 `(...)` や `VAR=val`・`env`・`xargs`・`timeout` 等のラッパーを外したうえで、`$(...)`・シングルクォート外のバッククォート `` `...` ``・`sh -c`・`bash -c`・`zsh -c`・`eval` の中身を再帰検査する（中身に `$VAR` のような動的変数展開が混ざる場合は解析不能として安全側へ倒して遮断）。
 3. **引数の意味判定**:
    - `rm`: `-r` / `-R` / `--recursive` と `-f` / `--force` の **両方が含まれていれば順番・分割を問わず遮断**（`rm -fr`・`rm -r -f` も止める。一方、単一ファイルの `rm -f foo.txt` は通す）
-   - `git`: `-C <dir>`・`-c k=v`・`--git-dir` 等のグローバルオプションを読み飛ばしてからサブコマンドを判定し、`push -f / --force`・`reset --hard`・`clean -f` を遮断（`git -C repo log -n 1` のような参照系は通す）
+   - `git`: `-C <dir>`・`-c k=v`・`--git-dir` 等のグローバルオプションを読み飛ばしてからサブコマンドを判定し、`push -f / --force`・強制 refspec（`git push origin +main` や `HEAD:+main`）・`reset --hard`・`clean -f` を遮断（`git -C repo log -n 1` のような参照系は通す）
 4. **フェイルクローズ徹底**（必ず `exit 2`）: 不正な標準入力 JSON、構文解析エラー、想定外の例外をすべて捕捉し、`stderr` に理由を出して `sys.exit(2)` で止める。
 
 プロジェクト直下（またはホーム直下）に `.claude/hooks/bash_guard.py` として配置し、`chmod +x` を付けて使います。
@@ -310,8 +310,8 @@ rm -rf / -fr / -r -f : 8
 - Strips heredoc bodies before quote-aware segment splitting so Markdown/code
   heredocs do not trigger false-positive shlex failures.
 - Strips wrappers (env/command/timeout/nohup/nice/sudo/xargs/VAR=val), unwraps
-  sh -c / bash -c / zsh -c / eval, and checks argument semantics regardless of
-  flag order or git global options (-C, -c, --git-dir, etc.).
+  subshells (...), backticks `...`, $(...), sh -c / bash -c / zsh -c / eval,
+  and checks argument semantics (rm -fr / -r -f, git -C push --force / +refspec).
 """
 
 from __future__ import annotations
@@ -389,6 +389,16 @@ def split_segments(cmd: str) -> list[str]:
     if cur:
         parts.append("".join(cur).strip())
     return [p for p in parts if p]
+
+
+def strip_subshell_parens(seg: str) -> str:
+    """Strip outer subshell parentheses such as '(rm -rf x)' without breaking escaped '\\)'."""
+    s = seg.strip()
+    while s.startswith("(") and s.endswith(")") and not s.endswith(r"\)"):
+        s = s[1:-1].strip()
+    if s.startswith("("):
+        s = s.lstrip("(").strip()
+    return s
 
 
 def strip_wrappers(tokens: list[str]) -> list[str]:
@@ -476,6 +486,8 @@ def check_git(args: list[str]) -> str | None:
         for a in rest:
             if a in ("-f", "--force") or (a.startswith("-") and not a.startswith("--") and "f" in a[1:]):
                 return "git push --force / -f is blocked"
+            if not a.startswith("-") and (a.startswith("+") or ":+" in a):
+                return "git push with forced refspec (+branch) is blocked"
     if subcmd == "reset" and "--hard" in rest:
         return "git reset --hard is blocked"
     if subcmd == "clean":
@@ -483,6 +495,43 @@ def check_git(args: list[str]) -> str | None:
             if a == "--force" or (a.startswith("-") and not a.startswith("--") and "f" in a[1:]):
                 return "git clean -f is blocked"
     return None
+
+
+def extract_backticks_outside_single_quotes(cmd: str) -> list[str]:
+    """Extract `...` command substitutions that are not inside single quotes."""
+    results: list[str] = []
+    in_s = esc = False
+    i, n = 0, len(cmd)
+    while i < n:
+        c = cmd[i]
+        if esc:
+            esc = False
+            i += 1
+            continue
+        if c == "\\" and not in_s:
+            esc = True
+            i += 1
+            continue
+        if c == "'":
+            in_s = not in_s
+            i += 1
+            continue
+        if c == "`" and not in_s:
+            j = i + 1
+            buf: list[str] = []
+            while j < n and cmd[j] != "`":
+                if cmd[j] == "\\" and j + 1 < n:
+                    buf.append(cmd[j + 1])
+                    j += 2
+                    continue
+                buf.append(cmd[j])
+                j += 1
+            if j < n and cmd[j] == "`":
+                results.append("".join(buf))
+                i = j + 1
+                continue
+        i += 1
+    return results
 
 
 def check_command(cmd: str, depth: int = 0) -> str | None:
@@ -497,7 +546,15 @@ def check_command(cmd: str, depth: int = 0) -> str | None:
         if reason:
             return f"inside $(...): {reason}"
 
+    for subst in extract_backticks_outside_single_quotes(cleaned):
+        reason = check_command(subst, depth + 1)
+        if reason:
+            return f"inside backticks: {reason}"
+
     for seg in split_segments(cleaned):
+        seg = strip_subshell_parens(seg)
+        if not seg:
+            continue
         try:
             tokens = shlex.split(seg)
         except ValueError as e:
@@ -607,8 +664,8 @@ if __name__ == "__main__":
 ```
 
 :::message
-**なぜ `Edit(.claude/hooks/**)` と `Write(.claude/settings.json)` も `deny` に入れるのか**
-`PreToolUse` フックや設定ファイルをエージェント自身が書き換えられると、「ブロックされたからフックを緩めて再試行する」動きが起き得ます。設定ファイルとフックスクリプト自体を `Edit` / `Write` の拒否対象に入れておくと、ガードレールの自己書き換えを防げます。
+**`Edit(.claude/hooks/**)` と `Write(.claude/settings.json)` を `deny` に入れる範囲と限界**
+`Edit` / `Write` の拒否ルールは、あくまで **組み込みの `Edit` / `Write` ツール経由での設定・フック書き換え** を防ぐためのものです。`Bash` ツール経由の `echo ... > .claude/settings.json` や `sed -i` は別経路であり、`bash_guard.py` 単体では止まりません（この経路は未実測）。シェル経由の書き換えまで確実に閉じるには、OS 層の `/sandbox` の書き込み保護や組織向けの Managed Settings と併用してください。
 :::
 
 ## 実ログ1,774件リプレイと実機7ケースで動作確認した再現手順
@@ -617,7 +674,7 @@ if __name__ == "__main__":
 
 ### 1. 筆者環境の実ログ 1,774 件へのリプレイ検証
 
-過去の全 1,774 件の `Bash` 呼び出しを `bash_guard.check_command()` に通したところ、Heredoc 処理の有無で結果がはっきり変わりました。
+過去の全 1,774 件の `Bash` 呼び出し（記事執筆時点のスナップショット）を `bash_guard.check_command()` に通したところ、Heredoc 処理の有無で結果がはっきり変わりました。なお、これは設計時に確認した同じ 1,774 件への当てはめであり、未知のログや別環境で誤ブロックが常に 0 件になることを保証するものではありません。
 
 | バージョン | 1,774 件中のブロック数 | 内訳 |
 | :--- | ---: | :--- |
@@ -658,9 +715,9 @@ printf '{"tool_name":"Bash","tool_input":{"command":"git -C . log -n 1"}}' \
 
 ここまで `PreToolUse` ガードで `permissions.deny` の穴を塞いできましたが、**コマンド文字列を検査する方式には原理的な限界** があります。たとえば次のようなケースは、`bash_guard.py` 単体では防ぎきれません。
 
-- `python3 -c "import shutil; shutil.rmtree('...')"` や `node -e` のように、別の言語ランタイム経由でファイルを消したり外部通信したりする操作
-- シェル変数の組み立てや Base64 デコードを介した意図的な難読化（悪意ある間接プロンプトインジェクション）
-- そもそも `Bash` ツールを通らないローカル MCP サーバーの暴走
+- **シェルの書き方でも抜ける例**: `git push --force-with-lease` や `git push origin --delete main`、`find . -delete`、`Bash` リダイレクトによる設定ファイル上書き（`echo > .claude/settings.json`）、プロセス置換 `<(...)`、多段ネストした `$(...)` のように、本スクリプトの明示ルールに含めていない破壊的操作・構文はそのまま通過します（必要に応じて自社・自環境の禁止ルールを `check_command()` に足す前提です）
+- **別言語ランタイム経由**: `python3 -c "import shutil; shutil.rmtree('...')"` や `node -e` のように、別の言語ランタイム経由でファイルを消したり外部通信したりする操作
+- **難読化や `Bash` 以外の経路**: シェル変数の組み立てや Base64 デコードを介した意図的な難読化（悪意ある間接プロンプトインジェクション）、およびそもそも `Bash` ツールを通らないローカル MCP サーバーの暴走
 
 こうした領域まで 1 つのスクリプトで追いかけようとすると、正規表現やルールが肥大化して誤ブロックだらけになります。そこで、うっかりミスや破壊的 CLI 操作の抑止は **`permissions.deny`＋`PreToolUse`** に任せ、秘密鍵の保護・ディレクトリ外書き込み禁止・外部通信遮断は **OS レベルの `/sandbox`**（Anthropic Sandbox Runtime / `srt`）に任せる 2 層分担がもっとも現実的です。
 
