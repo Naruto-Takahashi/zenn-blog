@@ -167,3 +167,5 @@ https://arxiv.org/abs/2611.13960
 https://claude.ai/resources/the-enterprise-guide-to-securing-coding-agents
 
 https://www.elastic.co/security-labs/blog/ai-security-detection-rules-coding-agents-mcp
+
+https://zenn.dev/nalt/articles/claude-code-deny-pretooluse-guard-audit
