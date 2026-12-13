@@ -515,6 +515,8 @@ https://agentskills.io
 
 ### 関連記事（Claude Code の運用・コンテキスト設計）
 
+https://zenn.dev/nalt/articles/claude-code-prompt-cache-write-cost-audit
+
 https://zenn.dev/nalt/articles/claude-code-sandbox-srt-pitfalls
 
 https://zenn.dev/nalt/articles/agent-memory-tax-design
