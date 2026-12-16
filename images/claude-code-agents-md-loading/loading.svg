@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" font-family="'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif">
+  <rect width="1200" height="1200" fill="#ffffff"/>
+  <defs>
+    <marker id="a" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M0,0 L18,9 L0,18 z" fill="#374151"/></marker>
+    <marker id="r" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M0,0 L18,9 L0,18 z" fill="#b91c1c"/></marker>
+  </defs>
+  <text x="600" y="58" text-anchor="middle" font-size="34" font-weight="700" fill="#292524">個人メモを足すと、共有ルールの入口が変わる</text>
+  <text x="600" y="102" text-anchor="middle" font-size="24" fill="#57534e">Claude Code 標準設定での起動時の選択</text>
+  <rect x="55" y="155" width="480" height="190" rx="24" fill="#f0fdf4" stroke="#6b8c75" stroke-width="3"/>
+  <text x="295" y="202" text-anchor="middle" font-size="28" font-weight="700" fill="#292524">AGENTS.md だけ</text>
+  <text x="295" y="258" text-anchor="middle" font-size="28" fill="#166534">共有の目印が返る</text>
+  <text x="295" y="307" text-anchor="middle" font-size="24" fill="#57534e">MAPLE742</text>
+  <line x1="540" y1="250" x2="650" y2="250" stroke="#78716c" stroke-width="4" marker-end="url(#a)"/>
+  <rect x="665" y="155" width="480" height="190" rx="24" fill="#fff7ed" stroke="#bc8b5b" stroke-width="3"/>
+  <text x="905" y="202" text-anchor="middle" font-size="28" font-weight="700" fill="#292524">CLAUDE.local.md を追加</text>
+  <text x="905" y="258" text-anchor="middle" font-size="28" fill="#9a3412">ローカルの目印だけ返る</text>
+  <text x="905" y="307" text-anchor="middle" font-size="24" fill="#57534e">CEDAR318</text>
+  <rect x="55" y="400" width="1090" height="125" rx="24" fill="#eff6ff" stroke="#7994b5" stroke-width="3"/>
+  <text x="600" y="448" text-anchor="middle" font-size="28" font-weight="700" fill="#292524">共有ルールを渡す入口を決める</text>
+  <text x="600" y="494" text-anchor="middle" font-size="26" fill="#334155">両方を読む設定　または　CLAUDE.md から @AGENTS.md</text>
+  <text x="600" y="570" text-anchor="middle" font-size="23" fill="#57534e">2.1.348・4構成を各1回確認。目印の回答を使った間接的な確認。</text>
+</svg>
