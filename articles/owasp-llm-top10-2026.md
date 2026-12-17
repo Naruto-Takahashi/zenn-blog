@@ -162,7 +162,7 @@ https://zenn.dev/nalt/articles/claude-code-sandbox-srt-pitfalls
 
 https://zenn.dev/nalt/articles/mcp-uvx-dependency-drift-security
 
-- **MCP ツール定義の改ざん検知**（`LLM01` / `LLM04` / `LLM08` 関連）: 承認後にツール定義が書き換わる Rug Pull を SHA-256 固定プロキシで止める実装と10検証をまとめています。
+- **MCP ツール定義の改ざん検知**（`LLM01` / `LLM04` 関連）: 承認後にツール定義が書き換わる Rug Pull を SHA-256 固定プロキシで止める実装と10検証をまとめています。
 
 https://zenn.dev/nalt/articles/mcp-tool-poisoning-pinning-proxy
 
