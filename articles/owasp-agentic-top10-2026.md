@@ -122,6 +122,18 @@ https://zenn.dev/nalt/articles/soteria-verified-llm-agents
 
 https://zenn.dev/nalt/articles/agent-memory-tax-design
 
+- **サンドボックス隔離の実測と対策**（`ASI03` / `ASI05` 関連）: Claude Code の `/sandbox` 初期設定で鍵が読めてしまう挙動を12検証で確かめ、設定の塞ぎ方をまとめています。
+
+https://zenn.dev/nalt/articles/claude-code-sandbox-srt-pitfalls
+
+- **MCP 依存ドリフトのロック手順**（`ASI04` 関連）: `uvx` のバージョン固定でも下流パッケージが変わる問題と、`uv run --frozen --offline` 等で依存を固定する手順を解説しています。
+
+https://zenn.dev/nalt/articles/mcp-uvx-dependency-drift-security
+
+- **MCP ツール定義の改ざん検知**（`ASI02` / `ASI04` 関連）: 承認後にツール定義が書き換わる Rug Pull を SHA-256 固定プロキシで止める実装と10検証をまとめています。
+
+https://zenn.dev/nalt/articles/mcp-tool-poisoning-pinning-proxy
+
 ## まとめ：今日から自分のエージェント構成で見直す3点
 
 OWASP Top 10 for Agentic Applications for 2026 は、エージェントに「手足（ツール）」「記憶」「連携」を与えた瞬間に生まれる固有リスクを10項目に凝縮しています。まずは今日、自分のエージェント構成で次の3点だけ点検してみてください。
