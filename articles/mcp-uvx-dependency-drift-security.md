@@ -215,3 +215,17 @@ https://corelight.com/blog/mcp-server-supply-chain-risk
 
 https://www.helpnetsecurity.com/2026/11/13/corelight-mcp-server-supply-chain/
 
+### 関連記事
+
+- **MCP ツール定義の改ざん検知**: 承認後にツール説明やスキーマが書き換わる Rug Pull を SHA-256 固定プロキシで止める実装と10検証です。
+
+https://zenn.dev/nalt/articles/mcp-tool-poisoning-pinning-proxy
+
+- **サンドボックス隔離の実測と対策**: Claude Code の `/sandbox` 初期設定で秘密鍵が読めてしまう挙動と、読み取り拒否の設定手順です。
+
+https://zenn.dev/nalt/articles/claude-code-sandbox-srt-pitfalls
+
+- **知能と権限の分離設計**: プロンプトの禁止ルールに頼らず、ハーネス側で認証情報と実行権限を切り離す3原則です。
+
+https://zenn.dev/nalt/articles/agentic-harness-security-architecture
+

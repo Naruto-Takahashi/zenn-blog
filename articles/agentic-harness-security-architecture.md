@@ -167,3 +167,25 @@ https://arxiv.org/abs/2611.13960
 https://claude.ai/resources/the-enterprise-guide-to-securing-coding-agents
 
 https://www.elastic.co/security-labs/blog/ai-security-detection-rules-coding-agents-mcp
+
+## 関連記事：AIエージェントのセキュリティ
+
+- **OWASP Top 10 for LLM Applications 2026**: 2025年版からの差分と全10項目の設計チェックリストです。
+
+https://zenn.dev/nalt/articles/owasp-llm-top10-2026
+
+- **OWASP Top 10 for Agentic Applications 2026**: 自律エージェント固有の10大脅威（`ASI01`〜`ASI10`）の整理とチェックリストです。
+
+https://zenn.dev/nalt/articles/owasp-agentic-top10-2026
+
+- **Claude Code `/sandbox` の実測と対策**: 初期設定で秘密鍵が読めてしまう挙動を12検証で確かめ、設定の塞ぎ方をまとめています。
+
+https://zenn.dev/nalt/articles/claude-code-sandbox-srt-pitfalls
+
+- **MCP `uvx` の依存ドリフト対策**: バージョン固定でも下流パッケージが変わる問題と、ロックファイルで固定する手順です。
+
+https://zenn.dev/nalt/articles/mcp-uvx-dependency-drift-security
+
+- **MCP ツール定義の Rug Pull 対策**: 承認後にツール定義が書き換わる攻撃を SHA-256 固定プロキシで止める実装と10検証です。
+
+https://zenn.dev/nalt/articles/mcp-tool-poisoning-pinning-proxy
