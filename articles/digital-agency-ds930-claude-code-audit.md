@@ -6,11 +6,11 @@ topics: ["claudecode", "security", "codex", "sandbox", "mcp"]
 published: true
 ---
 
+![WhiteCULによるDS-930点検・再採点サマリー](/images/digital-agency-ds930-claude-code-audit/whitecul-summary-board.png)
+
 2026年12月17日、デジタル庁が全96ページの指針 **DS-930『AI駆動開発実践ガイドブック』** を公表しました。政府システム向けの文書でありながら、第2部には Claude Code や Codex CLI の具体的な設定例（`AGENTS.md` の200行ルール、`.claude/settings.json`、`PreToolUse` フック）まで載っています。
 
 「普段使っている自分の環境は、この基準だと何点なのか？」が気になったので、設定ファイルだけで機械判定できる 10 項目を抽出して手元の macOS（Claude Code v2.1.348）を採点したところ、**結果は 2/10 点** でした。そこから副作用ゼロの 4 項目だけ直して **6/10 点** まで底上げした記録と、そのまま使える点検スクリプト・最小設定をまとめます。
-
-![WhiteCULによるDS-930点検・再採点サマリー](/images/digital-agency-ds930-claude-code-audit/whitecul-summary-board.png)
 
 :::message
 **この記事で手に入るもの**
@@ -261,7 +261,7 @@ DS-930 は政府情報システム向けなので、全項目を個人端末へ�
 ```
 
 :::message
-**雪さんのひとこと補足**
+**ひとこと補足**
 `Read` ツールはシェルを通さずにファイルを開くため、サンドボックスの対象外になります。逆に `Bash` の `cat` は `Read(...)` の拒否をすり抜けます。**ツール側は `permissions.deny`、シェル側は `denyRead`** の二段構えにして初めて鍵を守れますよ。
 :::
 
@@ -345,7 +345,7 @@ https://zenn.dev/nalt/articles/mcp-tool-poisoning-pinning-proxy
 反映後、`claude -p` で通常コマンド（`git status --short`）がエラーなく動き、サンドボックスによる SSH 認証情報の保護が効いていることも確認しました。
 
 :::message
-**雪さんのひとこと補足**
+**ひとこと補足**
 個人端末の全体設定で 10/10 点を目指すと、日常の作業まで止まってしまいがちです。**副作用なく効く 6/10 点までを全体へ入れ、残り 4 項目は本番を触るプロジェクト単位で締める** のが、続けやすい落とし所ですね。
 :::
 
