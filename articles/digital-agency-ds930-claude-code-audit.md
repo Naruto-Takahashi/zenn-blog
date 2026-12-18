@@ -1,5 +1,5 @@
 ---
-title: "私のClaude Code、デジタル庁の基準だと2/10点らしい。直すか…"
+title: "うちのClaude Code、デジタル庁の基準だと2/10点らしい。直すか…"
 emoji: "📐"
 type: "tech"
 topics: ["claudecode", "security", "codex", "sandbox", "mcp"]
