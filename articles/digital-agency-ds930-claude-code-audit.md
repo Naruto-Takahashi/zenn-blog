@@ -315,6 +315,38 @@ https://zenn.dev/nalt/articles/mcp-uvx-dependency-drift-security
 
 https://zenn.dev/nalt/articles/mcp-tool-poisoning-pinning-proxy
 
+## 実際に手元の環境を直して再採点してみた（2/10 → 6/10）
+
+「2/10 だった」で終わらせず、日常開発や自律ボット運用を壊さない範囲で、実際に手元の `~/.claude/settings.json` へ 4 項目を反映して再採点しました。
+
+- **反映した 4 項目**:
+  1. `permissions.deny`（7件: `.env` / `.env.*` / `secrets/**` / `~/.ssh/**` / `~/.aws/**` の Read 拒否と `git push --force` / `-f` 拒否）
+  2. `sandbox.enabled: true`
+  3. `sandbox.filesystem.denyRead`（6件: `~/.ssh`・`~/.aws`・`~/.config/gcloud`・`~/.azure`・`~/.kube/config`・`~/.gnupg`）
+  4. `cleanupPeriodDays: 90`
+- **グローバル設定であえて見送った 4 項目と理由**:
+  - `disableBypassPermissionsMode: "disable"`（#2）: 自律ボット・ワーカー運用と衝突する恐れがあるため見送り
+  - `allowUnsandboxedCommands: false`（#5）・`failIfUnavailable: true`（#6）: ローカル CLI やデーモン連携で詰まったときの逃げ道を残すため、本番リポジトリ単位で厳格化する方針
+  - `sandbox.network.allowedDomains`（#8）: グローバルで通信先を絞ると日常の調査や一次ソース確認まで止まるため、プロジェクト単位の `.claude/settings.json` で絞る前提
+
+反映後、同じ `nix-config` ディレクトリで `audit_ds930.py` を再実行した結果がこちらです。
+
+```text:再採点結果（2026-12-18・実環境反映後）
+=== DS-930 Claude Code 設定点検結果 (6/10 項目適合) ===
+[PASS] 1. 指示ファイルが200行未満: ~/.claude/CLAUDE.md(87行), ~/.codex/AGENTS.md(81行), ~/.gemini/GEMINI.md(88行), ~/ghq/github.com/Naruto-Takahashi/nix-config/AGENTS.md(26行)
+[MISS] 2. disableBypassPermissionsMode='disable': 未設定
+[PASS] 3. permissions.deny に認証情報・危険コマンドを設定: 7件
+[PASS] 4. sandbox.enabled=true: True
+[MISS] 5. sandbox.allowUnsandboxedCommands=false: 未設定
+[MISS] 6. sandbox.failIfUnavailable=true: 未設定
+[PASS] 7. sandbox.filesystem.denyRead に鍵ディレクトリを設定: 6件
+[MISS] 8. sandbox.network.allowedDomains で通信先を制限: 0件
+[PASS] 9. PreToolUse フックを設定: 1件
+[PASS] 10. cleanupPeriodDays を明示設定（DS-930例: 90日）: 90
+```
+
+反映後に `claude -p` で通常コマンド（`git status --short`）を実行したところ、設定エラーなく動作し、サンドボックスによる SSH 認証情報の保護が有効になっていることも確認できました。個人端末のグローバル設定としては「10/10 の満点」を目指すより、**副作用なく効く 6/10 までを全体へ入れ、残り 4 項目はプロジェクト単位で締める** のが現実的な落とし所でした。
+
 ## 保存用：DS-930 導入・見直しチェックリスト（10項目）
 
 自分のリポジトリへ設定を入れるとき・四半期ごとに棚卸しするときにそのまま使えるチェックリストです。
@@ -334,7 +366,7 @@ https://zenn.dev/nalt/articles/mcp-tool-poisoning-pinning-proxy
 
 デジタル庁 DS-930『AI駆動開発実践ガイドブック』は、96ページの政府向け文書という見た目とは裏腹に、2.1 節と 2.3.2 節だけで見れば **Claude Code / Codex CLI ユーザーの現実的な設定ベースライン** としてそのまま使える密度があります。
 
-手元の環境を10項目で点検して「2/10 しか適合していなかった」ことで、指示ファイルの行数だけは守れていた一方で、サンドボックスや `permissions.deny` の技術的な強制層が丸ごと抜けていた実態がはっきりしました。まずは記事内の `audit_ds930.py` を手元で走らせ、`.env` と鍵の二段拒否（`permissions.deny` + `sandbox.filesystem.denyRead`）と「2回失敗で停止」ルールから埋めていくのが、運用負荷を増やさずに安全性を底上げする最短ルートです。
+手元の環境を10項目で点検して「2/10 しか適合していなかった」ことで、指示ファイルの行数だけは守れていた一方で、サンドボックスや `permissions.deny` の技術的な強制層が丸ごと抜けていた実態がはっきりしました。副作用の少ない 4 項目だけでもグローバルへ反映すると **2/10 → 6/10** まで底上げできます。まずは記事内の `audit_ds930.py` を手元で走らせ、`.env` と鍵の二段拒否（`permissions.deny` + `sandbox.filesystem.denyRead`）から埋めてみてください。
 
 ## 参考資料
 
