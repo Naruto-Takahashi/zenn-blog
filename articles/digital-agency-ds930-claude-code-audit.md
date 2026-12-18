@@ -1,5 +1,5 @@
 ---
-title: "デジタル庁AI開発ガイドでClaude Codeを採点→2/10点。直し方まとめ"
+title: "私のClaude Code、デジタル庁の基準だと2/10点らしい。直すか…"
 emoji: "📐"
 type: "tech"
 topics: ["claudecode", "security", "codex", "sandbox", "mcp"]
