@@ -3,7 +3,7 @@ title: "うちのClaude Code、デジタル庁の基準だと2/10点らしい。
 emoji: "📐"
 type: "tech"
 topics: ["claudecode", "security", "codex", "sandbox", "mcp"]
-published: false
+published: true
 ---
 
 2026年12月17日、デジタル庁が全96ページの指針 **DS-930『AI駆動開発実践ガイドブック』** を公表しました。政府情報システム向けでありながら、第2部には Claude Code や Codex CLI の具体的な設定例（`AGENTS.md` の200行ルール、`.claude/settings.json` の JSON 例、`PreToolUse` フック、5種類のチェックリスト）まで踏み込んで書かれています。
