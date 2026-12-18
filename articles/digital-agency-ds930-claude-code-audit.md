@@ -1,5 +1,5 @@
 ---
-title: "デジタル庁DS-930でClaude Code設定を点検：10項目中2適合からの直し方"
+title: "デジタル庁AI開発ガイドでClaude Codeを採点→2/10点。直し方まとめ"
 emoji: "📐"
 type: "tech"
 topics: ["claudecode", "security", "codex", "sandbox", "mcp"]
