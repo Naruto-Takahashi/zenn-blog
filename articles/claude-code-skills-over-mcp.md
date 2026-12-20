@@ -10,11 +10,11 @@ published: false
 
 Claude Code で **Skills over MCP**（MCP サーバー経由での Agent Skills 配信）が利用できるようになりました（2026年12月時点、MCP リビジョン `2026-07-28` / SEP-2640 準拠、Claude Code v2.1.331 以降）。リポジトリへ `SKILL.md` を配り歩かずに、MCP サーバーからツールと一緒に手順書も配信できる仕組みです。
 
-ただし、ローカルの `.claude/skills/` に置いていたスキルをそのまま MCP へ移すと、**エラーを出さずに静かに無視される機能**が複数あります。この記事では、Python 標準ライブラリだけで動く最小サーバーを作り、手元の Claude Code（v2.1.348〜v2.1.353 / macOS / stdio 接続）で 6 条件を実測した結果をまとめます。
+ただし、ローカルの `.claude/skills/` に置いていたスキルをそのまま MCP へ移すと、**エラーを出さずに無視される機能**が複数あります。この記事では、Python 標準ライブラリだけで動く最小サーバーを作り、手元の Claude Code（v2.1.348〜v2.1.353 / macOS / stdio 接続）で 6 条件を実測した結果をまとめます。
 
 :::message
 **この記事で手に入るもの**
-- **01 ｜ Skills over MCP の仕組みとプロトコルの流れ**：起動時の遅延ロードと SHA-256 検証の仕組み
+- **01 ｜ Skills over MCP の仕組みとプロトコルの流れ**：起動時のマニフェスト取得・遅延読み込みと SHA-256 検証の仕組み
 - **02 ｜ 依存ゼロの最小 Skills over MCP サーバー**（Python）：手元で 3 分で動かせる最小コードと接続手順
 - **03 ｜ Claude Code で 6 条件を実測した結果**：正常系・`claude -p`・旧プロトコル・改ざん・ローカル機能混入の実ログ
 - **04 ｜ ローカルスキルとの違い：無視される機能と使い分け表**：無視される 11 項目と 3 記法、配布先の判断基準
@@ -35,8 +35,8 @@ Skills over MCP は、MCP（Model Context Protocol）の公式拡張 **Skills ex
 
 1. **起動時は `server/discover` で `2026-07-28` と拡張を宣言する**
    Claude Code は起動時にまず `server/discover` を送ります。ここで `supportedVersions` に `"2026-07-28"`、かつ `capabilities.extensions` に `"io.modelcontextprotocol/skills"` が含まれていて初めて `skills/list` を呼びます。
-2. **起動時は目録だけを受け取り、本文は呼ばれた時に遅延取得する**
-   `skills/list` が返すのは、各スキルの URI、YAML frontmatter、含まれる全ファイルの SHA-256 ダイジェストとバイト数の一覧（マニフェスト）だけです。`SKILL.md` や補助ファイルの中身は、ユーザーが `/<server>:<skill>` を実行するか Claude が利用を決めた時点で初めて `resources/read` により取得されます。
+2. **起動時はマニフェストだけを受け取り、本文は必要になった時に読み込む**
+   `skills/list` が返すのは、各スキルの URI、YAML frontmatter、含まれる全ファイルの SHA-256 ダイジェストとバイト数の一覧（マニフェスト）だけです。`SKILL.md` や補助ファイルの中身は、ユーザーが `/<server>:<skill>` を実行するか Claude が利用を決めた時点で初めて `resources/read` により読み込みます（遅延読み込み）。
 3. **取得時に SHA-256 と frontmatter の一致をクライアント側で検証する**
    マニフェストに書かれた `digest` や `frontmatter` と、実際に `resources/read` で返ってきた `SKILL.md` の中身が 1 バイトでも食い違うと、Claude Code は読み込みを拒否します。
 
@@ -49,9 +49,9 @@ Skills over MCP は、MCP（Model Context Protocol）の公式拡張 **Skills ex
 
 ## 02 ｜ 依存ゼロの最小 Skills over MCP サーバー（Python）
 
-2026年12月時点で、TypeScript SDK（`@modelcontextprotocol/server` 2.5.0）には Skills ヘルパーがありますが、公式ドキュメントにある通り `server.connect()` を使うと `server/discover` が拒否されてスキルが 0 件になります（`createMcpHandler` または `serveStdio` が必要）。また Python SDK（`mcp` 2.3.0）にはまだ Skills ヘルパーがありません。
+2026年12月時点で、TypeScript SDK（`@modelcontextprotocol/server` 2.5.0）には Skills ヘルパーがありますが、公式ドキュメントにある通り `server.connect()` を使うと `server/discover` が拒否されてスキルが 0 件になります（`createMcpHandler` または `serveStdio` が必要）。Python SDK は公式ドキュメント記載の `mcp` 2.3.0 時点ではヘルパーなしでしたが、2026年12月18日リリースの `mcp` 2.4.0 で `mcp[skills]` による provisional サポートが追加されました。
 
-仕組みを最短で確かめるには、Python 標準ライブラリだけで JSON-RPC 2.0 の stdio サーバーを書くのが最も確実です。以下のスクリプトは外部パッケージ不要で動作し、`MCP_TEST_MODE` を切り替えることで 5 通りの挙動を手元で再現できます。
+本記事では外部パッケージに依存せずプロトコルの挙動をそのまま追うため、Python 標準ライブラリだけで JSON-RPC 2.0 の stdio サーバーを書きます。以下のスクリプトは `MCP_TEST_MODE` を切り替えることで 5 通りの挙動を手元で再現できます。
 
 :::details skills_mcp_server.py（依存ゼロ・Python 3 標準ライブラリのみ）
 ```python:skills_mcp_server.py
@@ -329,22 +329,27 @@ claude --strict-mcp-config --mcp-config ./mcp.json --debug-file ./mcp.log --debu
 
 ## 03 ｜ Claude Code で 6 条件を実測した結果
 
-上のサーバーを使い、Claude Code（macOS、v2.1.348 および自動更新後の v2.1.353）で 6 条件を実行し、サーバーが受け取った JSON-RPC メソッド列と `--debug=mcp` ログを記録しました。
+手元で試す前に、公式ドキュメントが挙げる利用前提を確認しておきます。
+- **バージョン**: Claude Code v2.1.331 以降（claude.ai コネクタ経由のスキルは v2.1.347 以降）
+- **モデルと接続**: Fable モデル、または Claude Opus 4.8・Sonnet 5・Haiku 5.5 以降。Anthropic への直接接続（feature flag 取得有効）が必要で、クラウドプロバイダ経由は管理者設定に依存
+- **プラン**: Pro / Max / Ultra の `/login` や API キーは有効。Team / Enterprise の `/login` は組織が有効化するまでオフ（2027年1月21日に既定有効化予定）
+
+上のサーバーを使い、Claude Code（macOS、v2.1.348 および自動更新後の v2.1.353、Sonnet 5.5 / Pro プラン）で 6 条件を各 1 回ずつ実行し、サーバーが受け取った JSON-RPC メソッド列と `--debug=mcp` ログを記録しました。
 
 | # | 検証条件 | サーバーが受信した JSON-RPC 列 | 結果 | 確認できた挙動 |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | `normal`（対話セッション） | `server/discover` → `skills/list` → `resources/list` → `resources/read` ×2 | 成功 | 呼出時に `SKILL.md` と `references/checklist.md` を遅延取得しマーカーを報告 |
+| 1 | `normal`（対話セッション） | `server/discover` → `skills/list` → `resources/list` → `resources/read` ×2 | 成功 | 呼出時に `SKILL.md` と `references/checklist.md` を遅延読み込みしマーカーを報告 |
 | 2 | `claude -p`（非対話モード） | `server/discover` → `resources/list` | 非対応 | `2026-07-28` で接続しても **`skills/list` 自体を呼ばない** |
 | 3 | `legacy_only`（`server/discover` 拒否） | `server/discover` → `initialize` → `notifications/initialized` → `resources/list` | 0 件 | 従来の `initialize` にフォールバックし、スキルは一覧に出ない |
-| 4 | `bad_digest`（SHA-256 不一致） | `server/discover` → `skills/list` → `resources/list` → `resources/read` → `skills/get` | 遮断 | 不一致検知後に `skills/get` で再確認し、読み込みを拒否 |
-| 5 | `bad_frontmatter`（YAML 不一致） | `server/discover` → `skills/list` → `resources/list` → `resources/read` → `skills/get` | 遮断 | `skills/list` の frontmatter と本文 YAML のズレを検知し拒否 |
+| 4 | `bad_digest`（SHA-256 不一致） | `server/discover` → `skills/list` → `resources/list` → `resources/read` → `skills/get` | 拒否 | 不一致検知後に `skills/get` で再確認し、読み込みを拒否 |
+| 5 | `bad_frontmatter`（YAML 不一致） | `server/discover` → `skills/list` → `resources/list` → `resources/read` → `skills/get` | 拒否 | `skills/list` の frontmatter と本文 YAML のズレを検知し拒否 |
 | 6 | `local_features`（hooks 等を混入） | `server/discover` → `skills/list` → `resources/list` → `resources/read` ×2 | ロード成功・機能無視 | エラーなしでロードされ、`hooks` 未発火・`` !`...` `` と変数も未展開 |
 
 ### 実測で分かった 3 つの重要ポイント
 
-**1. 改ざん・不一致時は `skills/get` で再確認してから遮断する**
+**1. 改ざん・不一致時は `skills/get` で再確認してから拒否する**
 
-`bad_digest` と `bad_frontmatter` では、起動時の `skills/list` 時点ではエラーにならず、`/demo:release-check` を実行して `resources/read` を取った瞬間にチェックが走りました。しかも即座に諦めるのではなく、`skills/get` で最新マニフェストを再取得したうえで、それでも不一致なら以下のエラーを出して遮断します。
+`bad_digest` と `bad_frontmatter` では、起動時の `skills/list` 時点ではエラーにならず、`/demo:release-check` を実行して `resources/read` を取った瞬間にチェックが走りました。しかも即座に諦めるのではなく、`skills/get` で最新マニフェストを再取得したうえで、それでも不一致なら以下のエラーを出して読み込みを拒否します。
 
 ```text:debug_bad_digest.log（抜粋）
 [DEBUG] MCP server "demo": Found 1 skill via skills/list
@@ -356,7 +361,7 @@ claude --strict-mcp-config --mcp-config ./mcp.json --debug-file ./mcp.log --debu
 [ERROR] MCP server "demo" Skill 'release-check' was not loaded, because the header of its SKILL.md file does not match the details that the server listed for it
 ```
 
-**2. 無視されるローカル機能はエラーにならず「静かに抜ける」**
+**2. 無視されるローカル機能はエラーにならず「黙って無視される」**
 
 `local_features` では、`SKILL.md` と `skills/list` の両方に `hooks`、`allowed-tools`、`model: claude-haiku-4-5` を入れ、本文に `` !`echo DYNAMIC_BANG_EXECUTED` ``、`${CLAUDE_PROJECT_DIR}`、`${CLAUDE_SESSION_ID}` を書きました。結果は以下の通りです。
 
@@ -389,7 +394,7 @@ CI やスクリプトから `claude -p` で呼び出す場合、サーバー側�
 | `hooks` / `allowed-tools` / `model` | 使える | 使える | **無視される**（エラーなし） |
 | `` !`cmd` `` / `@` 参照 / 変数展開 | 使える | 使える | **無視される**（生文字列のまま） |
 | `claude -p` / GitHub Actions | 使える | 使える | **非対応** |
-| 補助ファイル（`references/` 等） | ローカルから直接読み込み | プラグイン内から読み込み | `resources/read` 経由で遅延取得（最大 512 ファイル / 16 MiB） |
+| 補助ファイル（`references/` 等） | ローカルから直接読み込み | プラグイン内から読み込み | `resources/read` 経由で遅延読み込み（スキャン対象スキルは最大 512 ファイル / 16 MiB、表示はサーバーあたり最大 100 スキル） |
 | 向いている用途 | 個人・プロジェクト固有の自動化 | チーム共通の `hooks` 付き標準スキル | 外部サービス連携の手順書・アカウント依存の運用ガイド |
 
 :::message
@@ -432,7 +437,7 @@ Claude Code v2.1.331 以降では、MCP サーバー単位・スキル単位で 
 | 特定スキルだけ禁止 | `deny` | `Skill(docs:pdf)` |
 | スキルとツールの両方を禁止 | `deny` | `mcp__docs` |
 | ロードのたびに毎回承認プロンプトを出す（auto / bypass 時も有効） | `ask` | `Skill(mcp__docs__*)` |
-| 全バージョンを自動許可（ユーザー/管理設定のみ、`.mcp.json` 不可） | `allow` | `Skill(mcp__docs__*)` |
+| 全バージョンを自動許可（ユーザー/管理設定に記述。user・local スコープと管理サーバーのみ有効で、コネクタ・`.mcp.json`・プラグインには効かない） | `allow` | `Skill(mcp__docs__*)` |
 | スキルの補助ファイル含む全 MCP リソース読み取りを禁止 | `deny` | `ReadMcpResourceTool` |
 
 信頼度が中程度の外部 MCP サーバーを使う場合は、まず `ask` ルールを入れておき、ターミナル承認時に **Allow this version**（ファイルが変わるまで承認を維持し、変更されたら再度確認する挙動）を使うのがバランスが良いです。
@@ -468,8 +473,8 @@ Claude Code v2.1.331 以降では、MCP サーバー単位・スキル単位で 
 
 ## 06 ｜ まとめ
 
-- **Skills over MCP** は MCP `2026-07-28` の `server/discover` と `io.modelcontextprotocol/skills` 拡張を使い、起動時は目録（マニフェスト）だけ、実行時に本文を遅延取得する仕組みです。
-- 手元の 6 条件実測で、**SHA-256 と YAML frontmatter の不一致は `skills/get` 再確認のうえで確実に遮断される** 一方、**`hooks`・`allowed-tools`・`model`・`` !`...` ``・変数展開はエラーを出さずに静かに無視される** こと、`claude -p` では `skills/list` 自体が呼ばれないことを確認しました。
+- **Skills over MCP** は MCP `2026-07-28` の `server/discover` と `io.modelcontextprotocol/skills` 拡張を使い、起動時はマニフェストだけ、実行時に本文を必要になった時に読み込む仕組みです。
+- 手元の 6 条件実測で、**SHA-256 と YAML frontmatter の不一致は `skills/get` 再確認のうえで確実に拒否される** 一方、**`hooks`・`allowed-tools`・`model`・`` !`...` ``・変数展開はエラーを出さずに無視される** こと、`claude -p` では `skills/list` 自体が呼ばれないことを確認しました。
 - 手順書と参照ドキュメントは MCP 配布へ、ローカル実行制御や `hooks` が必要なスキルは `.claude/skills/` やプラグインへ切り分け、外部サーバーには `Skill(mcp__<server>__*)` の権限ルールを添えて運用するのが安全です。
 
 ### 参考リンク
