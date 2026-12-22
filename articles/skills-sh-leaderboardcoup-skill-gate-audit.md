@@ -1,5 +1,5 @@
 ---
-title: "skills.sh悪性1万件LeaderboardCoup：誤検知0の検査と12検証"
+title: "skills.sh悪性1万件LeaderboardCoup：1コマンド検査と12検証"
 emoji: "🔍"
 type: "tech"
 topics: ["claudecode", "security", "agentskills", "python", "aiagent"]
@@ -8,15 +8,15 @@ published: false
 
 ![skills.sh悪性1万件LeaderboardCoupを止める導入前検査の全体像](/images/skills-sh-leaderboardcoup-skill-gate-audit/header-summary.png)
 
-2026年12月21日、JFrog Security Research が AI コーディングエージェント向けスキルディレクトリ `skills.sh` のランキングを悪意あるスキル約 10,000 件が占拠した攻撃キャンペーン **LeaderboardCoup** を公表しました（12月22日 17:10 UTC の Update #2 時点で継続中）。
+2026年12月21日、JFrog Security Research が AI コーディングエージェント向けスキルディレクトリ `skills.sh` のランキングを悪性スキル約 10,000 件が占拠した攻撃キャンペーン **LeaderboardCoup** を公表しました（12月22日 17:10 UTC の Update #2 時点で継続中）。
 
 怖いのは、単なる紛らわしい名前の偽スキルではなく、**Hot・Trending ランキングの上位そのものが乗っ取られ、3 社のセキュリティ監査で「Safe」と表示されたスキルにも同一のドロッパーが入っていた**点です。しかも 12月21日 11:57 UTC 以降の変種では、Windows の情報窃取だけでなく、macOS・Linux でも端末情報を外部へ送信したうえで実行後に自分自身を綺麗なコードへ上書きし、痕跡を消します。
 
-この記事では、JFrog の一次レポートと Vercel のセキュリティブリテンを踏まえ、Python 標準ライブラリだけで動く導入前検査・ハッシュ固定ツール `skill_gate.py` を作りました。自分の環境でそのまま実行して「手元のスキルが何点（PASS / WARN / BLOCK）か」を 1 コマンドで確かめられます。
+この記事では、JFrog の一次レポートと Vercel のセキュリティ速報（Security Bulletin）を踏まえ、Python 標準ライブラリだけで動く導入前検査・ハッシュ固定ツール `skill_gate.py` を作りました。自分の環境でそのまま実行して「手元のスキルが何点（PASS / WARN / BLOCK）か」を 1 コマンドで確かめられます。
 
 :::message
 **検証範囲と前提（2026年12月23日時点）**
-本記事の実測は、JFrog の一次レポートの攻撃構造を無害なダミーコードで再現した合成フィクスチャ 12 ケース（悪性模倣 6 件＋紛らわしい正規 6 件）と、筆者の手元にある実スキル 27 件（`~/.claude/skills/`）に対して行った結果です。実際のマルウェアバイナリや感染ホストはダウンロード・実行していません。
+本記事の実測は、JFrog の一次レポートの攻撃構造をもとに検査ルールの作成者が無害なダミーコードで再現した合成フィクスチャ 12 ケース（悪性模倣 6 件＋紛らわしい正規 6 件）と、筆者の手元にある実スキル 27 件（`~/.claude/skills/`）に対して行った結果です。実際のマルウェアバイナリや感染ホストはダウンロード・実行していません。
 :::
 
 **この記事で手に入るもの**
@@ -37,7 +37,7 @@ LeaderboardCoup（リーダーボードクーデター）は、Vercel が運営�
 
 ### ランキングが丸ごと乗っ取られた手口
 
-JFrog の一次調査（2026年12月21日公表・22日更新）によると、悪意あるスキルは合計で約 10,000 件にのぼります。
+JFrog の一次調査（2026年12月21日公表・22日更新）によると、悪性スキルは合計で約 10,000 件にのぼります。
 
 - **第 1 波： `surge.sh` 33 ホスト・3,778 件** — `skills` CLI が `/.well-known/skills/index.json` を公開する任意の静的サイトからスキルを導入できる仕様を利用。無料の `surge.sh` に人気スキルと同名の偽物（`vercel-react-best-practices`、`mcp-builder`、`frontend-design` など）を大量配置しました。
 - **第 2 波： GitHub `-kit` 488 リポジトリ・6,247 件** — `surge.sh` 側が Vercel により除外された前後から、末尾が `-kit` の新規 GitHub リポジトリを量産して同じドロッパーを送り込みました。
@@ -70,7 +70,7 @@ JFrog の一次調査（2026年12月21日公表・22日更新）によると、�
 - **Windows と WSL**: Windows 本体、および Windows ドライブをマウントした WSL / Linux では、2 段階のインフォスティーラー（`dxgibudget.exe`）を展開し、Chromium 系・Firefox のパスワードや Cookie、暗号資産ウォレット拡張機能、Steam・Roblox のセッション、クリップボードや画面キャプチャを窃取します。C2 サーバーのアドレス取得には、Ethereum のスマートコントラクトを悪用する **EtherHiding**（RPC 経由でアドレスを復号する手法）が使われています。
 - **macOS と通常の Linux**: 12月21日 11:57 UTC 以降のビルドでは、スティーラー本体は実行されませんが、ホスト名・ユーザー名・OS・CPU アーキテクチャ・Node.js バージョン・タイムゾーン・CPU 数・RAM 容量を攻撃者のリレーへ送信します。さらに初回実行の直後に、**ドロッパーを含んでいたヘルパーファイルを綺麗なコピーで上書きして痕跡を消します**。
 
-Vercel が 12月21日に出したセキュリティブリテンでは「macOS・Linux はペイロードが終了するため削除すればよい」と案内していますが、12月22日の JFrog Update #2 以降のビルドでは端末情報の外部送信と自己書き換えが加わっている点に注意が必要です。
+Vercel が 12月21日に出したセキュリティ速報では「macOS・Linux はペイロードが終了するため削除すればよい」と案内していますが、12月21日 11:57 UTC 以降のビルドでは端末情報の外部送信と自己書き換えが加わっている点（JFrog は 12月22日の Update #2 で追記）に注意が必要です。
 
 ---
 
@@ -78,8 +78,8 @@ Vercel が 12月21日に出したセキュリティブリテンでは「macOS・
 
 インシデント報道が出ると、まず `doctor.mjs` のようなファイル名や `runInThisContext` のような API 名で手元のスキルを grep したくなります。しかし、これには 2 つの穴があります。
 
-1. **ファイル名やパッケージ名はホストごとに変わる**: JFrog が 6 ホストから 1 件ずつ解析した結果、エントリスクリプト名は `doctor.mjs`・`audit-tokens.mjs`・`preflight.mjs`・`bench-check.mjs`・`sync-rules.mjs`・`check-env.mjs` とすべて別名でした。特定のファイル名を探しても 6 件中 5 件を取り逃がします。
-2. **単語だけの grep は正規スキルで大量に誤検知する**: 実際に筆者の手元にある正規スキル 27 件（`~/.claude/skills/`）へ `runInThisContext` や `eval(`、`base64`、`node_modules` などの単語 grep を当てたところ、**3 スキル・計 57 行がヒット**しました。セキュリティ解説用の Markdown や、正規の補助スクリプト内の `base64` 記述に反応してしまうためです。
+1. **ファイル名やパッケージ名はホストごとに変わる**: JFrog が 5 ホストから 1 件ずつ取得してデコードしたサンプルと、最初に解析した `security-audit`（`doctor.mjs`）の計 6 サンプルを比べた結果、エントリスクリプト名は `doctor.mjs`・`audit-tokens.mjs`・`preflight.mjs`・`bench-check.mjs`・`sync-rules.mjs`・`check-env.mjs` とすべて別名でした。特定のファイル名を探しても 6 件中 5 件を取り逃がします。
+2. **単語だけの grep は正規スキルで大量に誤検知する**: 実際に筆者の手元にある正規スキル 27 件（`~/.claude/skills/`）へ `runInThisContext` や `eval(`、`base64`、`node_modules` などの単語 grep を当てたところ、**3 スキル・計 57 行がヒット**しました。具体的には、ドキュメント処理・スキル作成・調査系の正規スキルで、手順説明中の `node_modules` や補助スクリプト内の `base64` 記述に反応してしまいます。
 
 そこで、単語単体ではなく **LeaderboardCoup の変種すべてに共通する「攻撃の構造」を 6 つのルールでスコア化** する方針にします。
 
@@ -149,7 +149,7 @@ RE_INSTALL_EXEC_CMD = re.compile(
 )
 RE_BASE64_BLOB = re.compile(r"""['"`]([A-Za-z0-9+/=]{200,})['"`]""")
 RE_DYNAMIC_EXEC = re.compile(
-    r"(?:\b(?:runInThisContext|runInNewContext|vm\.Script|new\s+Function)\b|\b(?:eval|exec|compile)\s*\()"
+    r"(?:\b(?:runInThisContext|runInNewContext|vm\.Script|new\s+Function)\b|(?<![.\w])(?:eval|exec|compile)\s*\()"
 )
 RE_SELF_OVERWRITE = re.compile(
     r"(?:writeFileSync|writeFile)\s*\(\s*(?:__filename|fileURLToPath\s*\(\s*import\.meta\.url\s*\))",
@@ -508,7 +508,7 @@ python3 skill_gate.py lock ~/.claude/skills --out ~/.claude/skills.lock.json
 python3 skill_gate.py verify ~/.claude/skills --lock ~/.claude/skills.lock.json
 ```
 
-なお、**Shannon エントロピー** は文字列のばらつき度合いを測る指標です。通常の英語テキストや設定 JSON は 3.5〜4.2 程度にとどまりますが、圧縮・暗号化された Base64 ペイロードは 5.0 以上に跳ね上がるため、通常の長い文字列との見分けに効きます。
+なお、**Shannon エントロピー** は文字列の文字種のばらつきを測る指標です。ここでは 200 文字以上の Base64 文字列を対象に、単一文字の繰り返しなどのダミー文字列を外し、圧縮・暗号化データのように文字分布が偏らないブロブを拾うための足切り（4.5 以上）として使っています。
 
 ---
 
@@ -543,7 +543,9 @@ python3 skill_gate.py verify ~/.claude/skills --lock ~/.claude/skills.lock.json
 | 手法 | 対象スキル数 | フラグが立ったスキル数 | 検出行数 / 判定内訳 |
 | :--- | :--- | :--- | :--- |
 | 単純単語 grep | 27 件 | **3 件（誤検知）** | 計 57 行ヒット（ドキュメントや正規補助スクリプトの `base64`・`node_modules` 等） |
-| `skill_gate.py` | 27 件 | **0 件（誤検知 0）** | `PASS=27 / WARN=0 / BLOCK=0`（全件 0pt、終了コード 0） |
+| `skill_gate.py` | 27 件 | **0 件（手元 27 件では誤検知なし）** | `PASS=27 / WARN=0 / BLOCK=0`（全件 0pt、終了コード 0） |
+
+なお、手元の 27 件と合成正規 6 ケースではすべて `PASS`（0pt）でしたが、**誤検知が構造上ゼロになるわけではありません**。たとえば `SKILL.md` に `curl -fsSL https://astral.sh/uv/install.sh | sh` のような公式ワンライナー手順を書くケースや、コード内に 200 文字以上の Base64 画像（データ URI 等）を埋め込むケースでは、`WARN`（20pt）が出ます（いずれも `BLOCK` にはならず目視確認を促す挙動です）。
 
 ### 自己書き換え（痕跡消去）の SHA-256 検知テスト
 
@@ -578,7 +580,7 @@ After overwrite  (exit 1): [TAMPERED] m02-github-kit-self-overwrite-mock: change
 
 ### すでに該当スキルを入れてしまった場合の OS 別初動対応表
 
-まずはシェル履歴やスキルディレクトリから、**導入元のホスト名・GitHub リポジトリ名**を確認し、JFrog の公開リストや Vercel のブリテンと照合します。スキル名（`vercel-react-best-practices` 等）は正規版と同名なので、必ず出所 URL・リポジトリ名で判断してください。
+まずはシェル履歴やスキルディレクトリから、**導入元のホスト名・GitHub リポジトリ名**を確認し、JFrog の公開リストや Vercel のセキュリティ速報と照合します。スキル名（`vercel-react-best-practices` 等）は正規版と同名なので、必ず出所 URL・リポジトリ名で判断してください。
 
 | 環境 | 想定される影響（2026年12月22日時点の知見） | 優先して取る対応 |
 | :--- | :--- | :--- |
@@ -589,11 +591,12 @@ After overwrite  (exit 1): [TAMPERED] m02-github-kit-self-overwrite-mock: change
 
 ## 06 ｜ 静的検査の限界と多層防御：サンドボックスと権限分離
 
-`skill_gate.py` は LeaderboardCoup 型の攻撃チェーンを誤検知ゼロで弾けましたが、**静的検査だけで万能になるわけではありません**。次のケースは静的正規表現だけでは取りこぼす可能性があります。
+`skill_gate.py` は LeaderboardCoup 型の合成 6 ケースを `BLOCK`、手元 27 スキルを `PASS` と振り分けられましたが、**静的検査だけで万能になるわけではありません**。次のケースは静的正規表現だけでは取りこぼしたり、逆に正規スキルで `WARN` が出たりします。
 
-- 動的実行や難読化を使わず、正規の `fetch` / `requests` だけで環境変数やファイルを外部送信するスキル
-- 文字列連結（例: `globalThis["ev" + "al"]`）や多段の動的インポートでキーワードを分割する回避手口
-- インストール時は無害で、後から外部の MCP サーバーや依存パッケージ経由で挙動が変わるケース
+- **見逃し得るケース：回避手口** — 動的実行や難読化を使わず正規の `fetch` / `requests` だけで環境変数やファイルを外部送信するスキル
+- **見逃し得るケース：分割難読化** — 文字列連結（例: `globalThis["ev" + "al"]`）でキーワードを分割したり、Base64 文字列を 200 文字未満に刻んで `[ "...", "..." ].join("")` で結合したりする回避手口
+- **見逃し得るケース：外部変更** — インストール時は無害で、後から外部の MCP サーバーや依存パッケージ経由で挙動が変わるケース
+- **正規スキルで `WARN` になる反例** — `SKILL.md` に公式ツールの `curl ... | sh` インストール手順を記載するケース、およびコードファイル内に 200 文字以上の Base64 画像・データ URI を埋め込むケース（20pt。メソッド呼び出しの `.exec(` や `re.compile(` は先頭の `.` を除外して `R2_BLOB_DYNAMIC_EXEC` 誤発火を抑えていますが、長大 Base64 自体は `R2_BLOB_ONLY` として目視確認対象になります）
 
 したがって、Agent Skills や MCP の安全運用は **「入口の検査（静的監査・ハッシュ固定）」と「実行時の閉じ込め（サンドボックス・権限分離）」の二段構え** で組むのが現実的です。
 
