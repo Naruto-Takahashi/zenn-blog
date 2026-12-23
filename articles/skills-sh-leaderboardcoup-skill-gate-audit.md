@@ -3,7 +3,7 @@ title: "Claude Codeのskills.shに悪性1万件？自分の環境を調べてみ
 emoji: "🔍"
 type: "tech"
 topics: ["claudecode", "security", "agentskills", "python", "aiagent"]
-published: false
+published: true
 ---
 
 ![skills.sh悪性1万件LeaderboardCoupを止める導入前検査の全体像](/images/skills-sh-leaderboardcoup-skill-gate-audit/header-summary.png)
