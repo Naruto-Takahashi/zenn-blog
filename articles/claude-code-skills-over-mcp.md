@@ -1,5 +1,5 @@
 ---
-title: "Skills over MCPをClaude Codeで6検証：最小実装と無視される機能"
+title: "Claude CodeでMCPからスキルを配ってみたら、意外と無視される機能が多かった"
 emoji: "📦"
 type: "tech"
 topics: ["claudecode", "mcp", "agentskills", "security", "python"]
