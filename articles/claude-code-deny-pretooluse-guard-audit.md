@@ -6,29 +6,30 @@ topics: ["claudecode", "security", "hooks", "bash", "python"]
 published: false
 ---
 
+![rm -rf禁止をすり抜ける穴とexit 2フック対策の全体像](/images/claude-code-deny-pretooluse-guard-audit/header-summary.png)
+
 `.claude/settings.json` の `permissions.deny` に `"Bash(rm -rf *)"` や `"Bash(git push --force *)"` を書いたから、うっかり破壊的なコマンドが走る心配はもうない、と思っていませんか。
 
-結論から言うと、**Claude Code `v2.1.345` では `cd &&` やフルパス指定は本体側で止まる一方、`rm -fr`・`rm -r -f`・`git -C repo ...`・`sh -c`・`eval` は `permissions.deny` をそのまま素通りします**。さらに、穴を塞ぐつもりで書いた `PreToolUse` フックも、終了コード `1` や未処理の例外で落ちるとブロックされず実行が通ってしまいます。
+手元の Claude Code `v2.1.345` で 21 ケースを実測したところ、`cd &&` やフルパス指定は本体側で止まる一方、**`rm -fr`・`rm -r -f`・`git -C repo ...`・`sh -c`・`eval` は `permissions.deny` をそのまま素通りしました**。さらに、穴を塞ぐつもりで書いた `PreToolUse` フックも、終了コード `1` や未処理の例外で落ちるとブロックされず実行が通ってしまいます。
 
 筆者の実環境ログ（318 セッション・Bash 呼び出し 1,774 件）を点検したところ、**Bash 実行の 76.4%（開発リポジトリに限ると 96.5%）が複数コマンドの連結や複数行**で、`git -C` も日常的に 30 回使われていました。悪意ある攻撃でなくても、普段のコマンドの書き方だけで前方一致ルールは簡単に外れます。
 
-この記事を読むと、次の 3 つが手に入ります。
-
-- Claude Code `v2.1.345` で「実際に止まる操作」と「本当に素通りする 8 ケース」を、21 ケースの実測ログ付きで切り分けられる
-- 自分の `~/.claude/projects/` を 1 コマンドで点検し、複合コマンドや `git -C` の比率を数えられる
-- 実ログ 1,774 件で誤ブロック 0 件・実機 7 ケースで動作確認済みの **フェイルクローズ設計 `PreToolUse` ガード（`bash_guard.py`）** と `.claude/settings.json` をそのまま導入できる
-
 :::message
-**この記事の結論（2026年12月時点・筆者環境で 318 セッション / Bash 1,774 件点検＋実機 21 ケース検証）**
-
-- **検証環境**: macOS（Apple Silicon）/ Claude Code `v2.1.345` / Python 3.14.8 / `claude -p --no-session-persistence --setting-sources local --model haiku`（ログ件数は記事執筆時点のスナップショットであり、セッションを重ねるごとに件数は増えます）
-- **本体 `permissions.deny` の実測**（16 ケース）: `cd &&`・`;`・`| xargs`・フルパス `/usr/bin/...`・`env` ラッパー・コマンド置換 `$(...)`・`--dangerously-skip-permissions` 下の `deny` を含む **10 ケースは本体が遮断**。一方、フラグ順入れ替え（`rm -fr`）・フラグ分割（`rm -r -f`）・グローバル引数挿入（`git -C`）・間接シェル（`sh -c` / `bash -c`）・`eval` の **6 ケースは素通りして実行** された
-- **`PreToolUse` フック終了コードの実測**（5 ケース）: `exit 2` と `exit 0`＋JSON `permissionDecision: "deny"` は `--dangerously-skip-permissions` 下を含め **3 ケースすべて遮断**。一方、`exit 1` とスクリプト内の未処理例外クラッシュ（終了コード 1）の **2 ケースは素通りして実行** された
-- **対策と検証結果**: ヒアドキュメント（`<<'EOF'` のような複数行埋め込みテキスト）を除外してからクォート外でコマンド分割し、すべての例外を `exit 2` で止める `bash_guard.py` を実装。設計時に確認した同じ実ログ 1,774 件へのリプレイ（当てはめ）で **誤ブロック 0 件・正当検知 8 件**（すべて `rm -rf`）、実機 7 ケース（遮断 5＋許可 2）全合格を確認した
-- **検証していない限界**: 本記事の実測は macOS・非対話モード（`-p`）・`Bash` ツール対象に限ります。対話 UI の承認ダイアログ表示や Linux / Windows 固有のシェル挙動、未知ログでの誤ブロック率は未検証です。また `bash_guard.py` は明示ルール外のシェル操作（`git push --force-with-lease`・`git push origin --delete`・`find . -delete` 等）や `python3 -c` 等の別言語経由、Bash 経由の設定ファイル書き換えまでは防げないため、OS 層の `/sandbox` との併用が必須です
+**この記事の結論（2026年12月時点・筆者環境 318 セッション / 1,774 件点検＋実機 21 ケース検証）**
+- **止まった操作**（13ケース）: `cd &&`・`;`・`| xargs`・フルパス・`env`・`$(...)`・スキップモード下の `deny`、および `PreToolUse` の `exit 2` / JSON `deny`
+- **素通りした穴**（8ケース）: フラグ順入れ替え（`rm -fr`）・分割（`rm -r -f`）・`git -C`・`sh -c`/`bash -c`/`eval`、およびフックの `exit 1`・例外クラッシュ
+- **対策**: Heredoc 除去＋意味判定＋全例外 `exit 2` の `bash_guard.py`（実ログ 1,774 件で誤ブロック 0 件・実機 7 ケース全合格）。鍵・通信保護は OS 層の `/sandbox` と併用する
 :::
 
-## 実測21検証：Claude Code v2.1.345 で止まる操作と素通りする8ケース
+**この記事で手に入るもの**
+- **01 ｜ 実測21検証：Claude Code v2.1.345 で止まる操作と素通りする8ケース**
+- **02 ｜ 筆者ログ1,774件を点検して見えた現実のBashコマンド構造**（自分の環境を測る 1 コマンドスクリプト付き）
+- **03 ｜ そのまま使えるPreToolUseガード実装（bash_guard.py）とsettings.json設定**
+- **04 ｜ 実ログ1,774件リプレイと実機7ケースで動作確認した再現手順**
+- **05 ｜ PreToolUseだけでは防げない限界と/sandboxとの役割分担**
+- **06 ｜ まとめと導入後チェックリスト**
+
+## 01 ｜ 実測21検証：Claude Code v2.1.345 で止まる操作と素通りする8ケース
 
 ネット上の記事には「`permissions.deny` は `cd &&` や `/usr/bin/...` や `env` ラッパーで簡単に抜ける」と書かれているものが少なくありません。しかし、Claude Code 本体のパーサ（コマンド文字列の解析機能）は更新され続けており、古い前提のまま対策を組むと見当違いな場所を守ることになります。
 
@@ -66,6 +67,11 @@ published: false
 1. **本体パーサが既に防いでいるもの**: `cd &&` や `;` による連結、`xargs`、フルパス指定、ラッパー（公式ドキュメントでも `timeout`・`env`・`command` 等の剥がし処理が明記）、コマンド置換 `$(...)`、さらに `--dangerously-skip-permissions` 下でも `permissions.deny` 自体は効いています。
 2. **前方一致の構造上どうしても抜けるもの**: `permissions.deny` のパターンマッチは「コマンドと引数の文字列並び」で判定するため、意味は同じでも表記がズレる **`rm -fr` / `rm -r -f`**、サブコマンドの前にグローバルオプションが入る **`git -C <dir> push --force`**、そしてクォート内の文字列を別シェルに渡す **`sh -c` / `bash -c` / `eval`** はすべて素通りします。
 
+:::message
+**ひとこと補足**
+簡単に言うと、`permissions.deny` は「文字列の並び方」を見て止めているため、`rm -rf` と `rm -fr` のように人間から見れば同じ命令でも、文字順が違うだけで別物として通ってしまいます。ここを補うのが `PreToolUse` フックの役割です。
+:::
+
 ### `PreToolUse` フックの終了コード 5 ケース実測結果
 
 「それなら `PreToolUse` フックで自前のスクリプトを挟めばよい」と考えがちですが、ここにも見落としやすい落とし穴があります。Claude Code 公式ドキュメント（[Hooks reference](https://code.claude.com/docs/en/hooks)）の仕様上、**コマンドフックがブロックとして扱われるのは `exit 2`（または `exit 0` で標準出力に JSON `permissionDecision: "deny"` を返す場合）だけ** です。
@@ -85,7 +91,7 @@ published: false
 ガードスクリプトの中に小さなバグや想定外の入力（不正な JSON や `shlex` の解析エラーなど）が混ざると、Python は既定で終了コード `1` を返して落ちます。その結果、エラー時に「安全側へ倒して止める（フェイルクローズ）」のではなく、「**ガードが壊れた瞬間にコマンドがそのまま実行されてしまう**（フェイルオープン）」状態になります。`PreToolUse` フックは必ず最上位を `try ... except` で囲み、異常時は `sys.exit(2)` で終わらせる必要があります。
 :::
 
-## 筆者ログ1,774件を点検して見えた、現実のBashコマンド構造
+## 02 ｜ 筆者ログ1,774件を点検して見えた現実のBashコマンド構造
 
 「`rm -fr` や `git -C` なんて、攻撃されない限り普段は出ないのでは？」と思うかもしれません。そこで、筆者のローカルに残っている Claude Code のセッションログ（`~/.claude/projects/*/*.jsonl`）をすべて集計し、現実の作業でどんな `Bash` コマンドが発行されているか数えてみました。
 
@@ -287,7 +293,7 @@ rm -rf / -fr / -r -f : 8
 2. **`rm -rf` は 8 件中 8 件すべてが複合コマンドの中に埋まっていた**: `cd /tmp; rm -rf ow; mkdir ow` のように前後に他コマンドが付くのが当たり前です（筆者環境で見つかった 8 件は、いずれも `/tmp` 配下の作業ディレクトリや一時退避フォルダを片付けるコマンドでした）。自作フックで `cmd.startswith("rm")` や `tokens[0] == "rm"` のような先頭判定を書くと 1 件も拾えません。
 3. **ヒアドキュメント（`<<`）が 164 件（9.2%）もある**: ファイル作成やインライン Python スクリプトで `<<'EOF' ... EOF` が頻出します。実際に最初にヒアドキュメント処理なしで `shlex.split` ベースのガードを 1,774 件へリプレイしたところ、**Markdown 本文中のアポストロフィ（`'`）でクォート未閉じエラーが起き、正常な 5 件が誤ブロックされました**。
 
-## そのまま使えるPreToolUseガード実装（bash_guard.py）とsettings.json設定
+## 03 ｜ そのまま使えるPreToolUseガード実装（bash_guard.py）とsettings.json設定
 
 ここまでの実測とログ分析を踏まえ、以下の 4 段処理で動く `PreToolUse` ガード（`bash_guard.py`）を設計しました。外部パッケージ不要で Python 3 標準ライブラリだけで動きます。
 
@@ -668,7 +674,7 @@ if __name__ == "__main__":
 `Edit` / `Write` の拒否ルールは、あくまで **組み込みの `Edit` / `Write` ツール経由での設定・フック書き換え** を防ぐためのものです。`Bash` ツール経由の `echo ... > .claude/settings.json` や `sed -i` は別経路であり、`bash_guard.py` 単体では止まりません（この経路は未実測）。シェル経由の書き換えまで確実に閉じるには、OS 層の `/sandbox` の書き込み保護や組織向けの Managed Settings と併用してください。
 :::
 
-## 実ログ1,774件リプレイと実機7ケースで動作確認した再現手順
+## 04 ｜ 実ログ1,774件リプレイと実機7ケースで動作確認した再現手順
 
 ガードは「危険な操作を止める」だけでなく、「普段の作業を邪魔しすぎない」ことが実用上の必須条件です。そこで、次の 2 段階で検証しました。
 
@@ -711,7 +717,12 @@ printf '{"tool_name":"Bash","tool_input":{"command":"git -C . log -n 1"}}' \
   | python3 .claude/hooks/bash_guard.py; echo "RC=$?"
 ```
 
-## PreToolUseだけでは防げない限界と、/sandboxとの役割分担
+## 05 ｜ PreToolUseだけでは防げない限界と/sandboxとの役割分担
+
+:::message
+**ひとこと補足**
+フック（`PreToolUse`）は「危険なコマンドを入口で止める検問」、`/sandbox` は「万が一すり抜けても秘密鍵や外部通信に触らせない檻」と役割を分けて考えると分かりやすいです。どちらか片方ではなく、両方合わせて初めて安心できる構成になります。
+:::
 
 ここまで `PreToolUse` ガードで `permissions.deny` の穴を塞いできましたが、**コマンド文字列を検査する方式には原理的な限界** があります。たとえば次のようなケースは、`bash_guard.py` 単体では防ぎきれません。
 
@@ -733,7 +744,7 @@ https://zenn.dev/nalt/articles/claude-code-sandbox-srt-pitfalls
 
 https://zenn.dev/nalt/articles/agentic-harness-security-architecture
 
-## まとめと導入後チェックリスト
+## 06 ｜ まとめと導入後チェックリスト
 
 Claude Code `v2.1.345` の 21 ケース実測と、筆者環境 318 セッション（Bash 1,774 件）のログ点検から分かった要点は 3 つです。
 
@@ -749,7 +760,7 @@ Claude Code `v2.1.345` の 21 ケース実測と、筆者環境 318 セッショ
 - [ ] 既存の `PreToolUse` フックがある場合、`exit 1` や未処理例外で素通りする箇所がないか見直した
 - [ ] 秘密鍵・`.env`・外部通信の保護は `/sandbox`（OS 層）側でも有効化した
 
-## 参考リンク
+### 参考リンク
 
 https://code.claude.com/docs/en/permissions
 
@@ -762,3 +773,7 @@ https://zenn.dev/nalt/articles/claude-code-sandbox-srt-pitfalls
 https://zenn.dev/nalt/articles/agentic-harness-security-architecture
 
 https://zenn.dev/nalt/articles/claude-code-skill-doctor-token-reduction
+
+---
+
+立ち絵：坂本アヒル氏 / キャラクター：ZAN-SHIN:WhiteCUL
