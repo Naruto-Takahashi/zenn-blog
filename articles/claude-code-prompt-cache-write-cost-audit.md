@@ -1,5 +1,5 @@
 ---
-title: "Claude Codeキャッシュ92%でも入力コスト77%は書き込み：TTL診断"
+title: "Claude Codeのキャッシュ92%なのに高い…77%が書き込み代だった"
 emoji: "⏱️"
 type: "tech"
 topics: ["claudecode", "anthropic", "python", "cli", "llm"]
