@@ -6,17 +6,24 @@ topics: ["claudecode", "codex", "agentsmd", "markdown", "cli"]
 published: false
 ---
 
-CodexとClaude Codeで共通のルールを使いたくて、`AGENTS.md`を置く。Claude用の個人メモを`CLAUDE.local.md`に足したら、共通ルールが伝わらない。そんな構成を切り分けるための記事です。
-2026年12月16日、手元のmacOS・Claude Code 2.1.348で、使い捨てディレクトリの4構成を各1回確認しました。
-対象は起動時の指示ファイルです。実際のプロジェクトでの事故や、指示への遵守率を測ったものではありません。
+![AGENTS.md が読まれない原因と 2 つの直し方](/images/claude-code-agents-md-loading/header-summary.png)
+
+Codex と Claude Code で共通のルールを使いたくて `AGENTS.md` を置いたのに、Claude 用の個人メモ（`CLAUDE.local.md`）を足した途端に共通ルールが伝わらなくなる。そんな現象の原因を、手元の macOS・Claude Code 2.1.348（2026年12月16日時点）で 4 構成を試して切り分けました。
 
 :::message
-**先に結果**：`AGENTS.md`だけの構成では共有の目印が返り、`CLAUDE.local.md`を加えるとローカルの目印だけが返りました。両方を読む設定、または`@AGENTS.md`によるインポートでは共有の目印が返りました。
-
-この記事では、手元で確認する順番と、共通ルールを二重管理せずに直す2つの方法を紹介します。
+**この記事の結論（4構成の実測）**
+`AGENTS.md` だけなら共有ルールが読まれますが、`CLAUDE.local.md` を1つ足すと標準設定ではローカル側しか読まれなくなります。「**両方読む設定**」か **`@AGENTS.md` のインポート** で二重管理せずに直せます。
 :::
 
-## AGENTS.mdがあるのに、なぜClaude Codeに伝わらないのか
+**この記事で手に入るもの**
+- **01 ｜ AGENTS.mdがあるのにClaude Codeに伝わらない理由**（切り替わる条件の整理）
+- **02 ｜ 4構成で確かめた実測結果**（手元で再現できるコマンド付き）
+- **03 ｜ 直し方1：CLAUDE.local.mdとAGENTS.mdを両方読む設定**（個人向け設定JSON）
+- **04 ｜ 直し方2：リポジトリに@AGENTS.mdの入口を置く**（チーム向け最小CLAUDE.md）
+- **05 ｜ 読まれないときの確認手順**（親ディレクトリを一括点検するコマンド付き）
+- **06 ｜ Codexと共有するときの注意点と保存用チェックリスト**
+
+## 01 ｜ AGENTS.mdがあるのにClaude Codeに伝わらない理由
 
 現在のClaude Codeは、条件が合えば`AGENTS.md`を起動時の指示として読み込みます。「Claude CodeはAGENTS.mdを自動で読まない」という前提は、現在の仕様とは異なります。
 
@@ -30,11 +37,16 @@ CodexとClaude Codeで共通のルールを使いたくて、`AGENTS.md`を置�
 
 `~/.claude/CLAUDE.md`などのユーザー用指示と、組織の管理用指示、`.claude/rules/`は、この切り替え判定では別扱いです。**ホームにCLAUDE.mdがあるから必ず読まれない、という話ではありません。**
 
-![標準設定ではAGENTS.md単独なら共有ルールを読むが、CLAUDE.local.md追加後はローカル側を選ぶ。両方を読む設定または明示的インポートで共有ルールを渡せる。](/images/claude-code-agents-md-loading/loading.png)
+:::message
+**ひとこと補足**
+要するに、標準設定は「プロジェクト内に `CLAUDE` 系のファイルが 1 つでも見つかったら、そちらだけを優先する」という二者択一の挙動です。`AGENTS.md` の書き方が間違っているわけではないので、まずファイルの有無から疑うのが近道です。
+:::
+
+![4パターンの実測：どの構成でAGENTS.mdが読まれるか](/images/claude-code-agents-md-loading/loading.png)
 
 仕様の根拠は公式の[How Claude remembers your project](https://code.claude.com/docs/en/memory#when-claude-code-reads-agentsmd)です。以下は、この仕様に対応する最小構成を手元で試した記録です。
 
-## 4構成の確認：個人メモを足した場合と、2通りの修正
+## 02 ｜ 4構成で確かめた実測結果
 
 検証では、それぞれ独立したディレクトリを使いました。`AGENTS.md`には共有の目印、`CLAUDE.local.md`にはローカルの目印を書き、モデルに「すでに渡されている指示の目印だけ」を返してもらいました。
 
@@ -114,7 +126,7 @@ JSONをファイルに保存し、`--settings /絶対パス/both-settings.json`�
 通常の`CLAUDE.md`に目印を書いても`NONE`が返る場合は、`mktemp -d`で新しい場所を作り直して比較してください。これは環境差を切り分けるための手順で、場所を変えれば必ず直るという意味ではありません。
 :::
 
-## 直し方1：CLAUDE.local.mdとAGENTS.mdを両方読む設定にする
+## 03 ｜ 直し方1：CLAUDE.local.mdとAGENTS.mdを両方読む設定
 
 `AGENTS.md`を共有ルールの正本として使い、個人用の`CLAUDE.local.md`も残すなら、Project instructionsを`claude-md-and-agents-md`にします。
 
@@ -140,7 +152,7 @@ JSONをファイルに保存し、`--settings /絶対パス/both-settings.json`�
 
 この方法では、同じディレクトリの`CLAUDE.md`系に続いて`AGENTS.md`系が渡されます。同じ内容を両方にコピーする必要はありません。内容が矛盾していないかは、別に点検します。
 
-## 直し方2：リポジトリに@AGENTS.mdの入口を置く
+## 04 ｜ 直し方2：リポジトリに@AGENTS.mdの入口を置く
 
 チーム全員にユーザー設定の変更を求めたくない場合は、`AGENTS.md`と同じディレクトリの`CLAUDE.md`から明示的にインポートします。
 
@@ -158,14 +170,17 @@ JSONをファイルに保存し、`--settings /絶対パス/both-settings.json`�
 
 また、「AGENTS.mdを読んでください」と文章で書く方法と、`@AGENTS.md`は異なります。前者はモデルが後からファイルを開くかどうかに依存します。後者は指示ファイルのインポートです。
 
+:::message
+**ひとこと補足**
+迷ったら「自分だけの個人メモを足したいなら **直し方1**」「チーム全員に同じルールを配りたいなら **直し方2**」と分けると整理しやすいです。なお `@AGENTS.md` は起動時に中身がそのまま読み込まれるため、トークン節約ではなく管理の窓口を揃えるための記法です。
+:::
+
 | 選ぶ方法 | 向いている状況 | 維持するもの |
 | --- | --- | --- |
 | 両方を読む設定 | 自分の複数プロジェクトで、共有と個人の指示を併用したい | ユーザー側の設定 |
 | `@AGENTS.md` | リポジトリに共有用の入口を置きたい | 短い`CLAUDE.md` |
 
-インポートはファイルを分ける手段で、読み込む本文のトークンを減らす手段ではありません。
-
-## 読まれないときの確認順：バージョン、親ディレクトリ、読み込み一覧
+## 05 ｜ 読まれないときの確認手順
 
 次の順番なら、ルール本文を書き直す前に読み込み条件を点検できます。
 
@@ -198,7 +213,7 @@ done
 
 設定で使う組み込みプラグインIDにも版差があります。v2.1.285以降では`cc-plugin-agents-md@builtin`と従来の`agents-md@builtin`の両方を受け付け、それより前の版では従来のIDが使われます。古い版を混在させるなら、公式の[設定の説明](https://code.claude.com/docs/en/memory#choose-which-instruction-files-load)も確認してください。
 
-## Codexと共有するときは、AGENTS.override.mdにも注意する
+## 06 ｜ Codexと共有するときの注意点と保存用チェックリスト
 
 共通のファイルを置けても、ツールごとの探索規則まで同じにはなりません。
 
@@ -222,7 +237,7 @@ Codexは同じ階層に`AGENTS.override.md`があると、通常の`AGENTS.md`�
 
 https://zenn.dev/nalt/articles/claude-code-skill-doctor-token-reduction
 
-## 参考リンク
+### 参考リンク
 
 確認日：2026年12月16日。本文の仕様説明と、4構成の手元の観測は分けて記載しました。
 
@@ -231,3 +246,7 @@ https://code.claude.com/docs/en/memory
 https://code.claude.com/docs/en/cli-reference
 
 https://learn.chatgpt.com/docs/agent-configuration/agents-md
+
+---
+
+立ち絵：坂本アヒル氏 / キャラクター：ZAN-SHIN:WhiteCUL
