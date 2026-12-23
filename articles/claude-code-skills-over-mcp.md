@@ -3,7 +3,7 @@ title: "Claude CodeでMCPからスキルを配ってみたら、意外と無視�
 emoji: "📦"
 type: "tech"
 topics: ["claudecode", "mcp", "agentskills", "security", "python"]
-published: false
+published: true
 ---
 
 ![Skills over MCP の6条件実測まとめ黒板](/images/claude-code-skills-over-mcp/overview-chalkboard.png)
