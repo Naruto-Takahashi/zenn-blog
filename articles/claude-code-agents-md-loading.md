@@ -1,5 +1,5 @@
 ---
-title: "Claude CodeでAGENTS.mdが読まれない：4構成で確認と直し方"
+title: "うちのClaude CodeがAGENTS.mdを読んでくれない！原因を突き止めた"
 emoji: "📭"
 type: "tech"
 topics: ["claudecode", "codex", "agentsmd", "markdown", "cli"]
