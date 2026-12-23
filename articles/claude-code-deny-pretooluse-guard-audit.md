@@ -1,5 +1,5 @@
 ---
-title: "Claude Codeでrm -frがdenyを抜ける：21検証とフック実装"
+title: "Claude Codeに「rm -rf禁止」と設定したのに、rm -frですり抜けた話"
 emoji: "🚧"
 type: "tech"
 topics: ["claudecode", "security", "hooks", "bash", "python"]
