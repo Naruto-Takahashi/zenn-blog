@@ -1,5 +1,5 @@
 ---
-title: "skills.sh悪性1万件LeaderboardCoup：1コマンド検査と12検証"
+title: "Claude Codeのskills.shに悪性1万件？自分の環境を調べてみた"
 emoji: "🔍"
 type: "tech"
 topics: ["claudecode", "security", "agentskills", "python", "aiagent"]
