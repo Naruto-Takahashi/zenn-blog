@@ -3,7 +3,7 @@ title: "うちのClaude CodeがAGENTS.mdを読んでくれない！原因を突�
 emoji: "📭"
 type: "tech"
 topics: ["claudecode", "codex", "agentsmd", "markdown", "cli"]
-published: false
+published: true
 ---
 
 ![AGENTS.md が読まれない原因と 2 つの直し方](/images/claude-code-agents-md-loading/header-summary.png)
