@@ -3,7 +3,7 @@ title: "Claude Codeに「rm -rf禁止」と設定したのに、rm -frですり�
 emoji: "🚧"
 type: "tech"
 topics: ["claudecode", "security", "hooks", "bash", "python"]
-published: false
+published: true
 ---
 
 ![rm -rf禁止をすり抜ける穴とexit 2フック対策の全体像](/images/claude-code-deny-pretooluse-guard-audit/header-summary.png)
