@@ -3,7 +3,7 @@ title: "Claude Codeのキャッシュ92%なのに高い…77%が書き込み代�
 emoji: "⏱️"
 type: "tech"
 topics: ["claudecode", "anthropic", "python", "cli", "llm"]
-published: false
+published: true
 ---
 
 ![キャッシュ92%ヒットなのに高い理由と対策の全体像](/images/claude-code-prompt-cache-write-cost-audit/header-summary.png)
