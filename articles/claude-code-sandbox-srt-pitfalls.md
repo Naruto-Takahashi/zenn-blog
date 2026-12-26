@@ -471,3 +471,5 @@ https://zenn.dev/nalt/articles/owasp-agentic-top10-2026
 
 https://zenn.dev/nalt/articles/claude-code-skill-doctor-token-reduction
 
+https://zenn.dev/nalt/articles/claude-code-deny-pretooluse-guard-audit
+

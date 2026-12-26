@@ -517,6 +517,10 @@ https://agentskills.io
 
 https://zenn.dev/nalt/articles/claude-code-prompt-cache-write-cost-audit
 
+AGENTS.mdとCLAUDE.local.mdを併用するときの読み込み条件は、次の記事で確認しています。
+
+https://zenn.dev/nalt/articles/claude-code-agents-md-loading
+
 https://zenn.dev/nalt/articles/claude-code-sandbox-srt-pitfalls
 
 https://zenn.dev/nalt/articles/agent-memory-tax-design
