@@ -579,3 +579,4 @@ https://zenn.dev/nalt/articles/agent-memory-tax-design
 ---
 
 立ち絵：坂本アヒル氏 / キャラクター：ZAN-SHIN:WhiteCUL
+
